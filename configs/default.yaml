@@ -1,0 +1,57 @@
+# Base config inherited by paper.yaml and backtest.yaml.
+# All fields are validated by src/utils/config.py (pydantic).
+
+project_name: polymarket-kronos-btc
+time_zone: UTC
+
+paths:
+  data_raw: data/raw
+  data_processed: data/processed
+  data_features: data/features
+  data_labels: data/labels
+  models: models
+  checkpoints: checkpoints
+  logs: logs
+  reports: reports
+  vendor: vendor
+
+logging:
+  level: INFO
+  json_file: true       # rotating JSONL to logs/<name>.log
+  console_rich: true
+
+# Hard safety. Mirrors src/risk/guards.py constants.
+risk:
+  paper_only: true
+  kill_switch_env: KILL_SWITCH
+  stale_data_seconds: 120
+  min_model_confidence: 0.55     # below this, no trade
+
+# Default cadence — intra-window decisioning. Overridden in paper.yaml/backtest.yaml.
+cadence:
+  decision_interval_seconds: 60
+  data_refresh_interval_seconds: 60
+
+# Binance OHLCV — both 1m (decision tick) and 5m (label boundary).
+binance:
+  symbol: BTCUSDT
+  intervals: [1m, 5m]
+  lookback_days: 180
+  page_size: 1000
+
+# Polymarket — read-only by default. Live mode is NotImplementedError.
+polymarket:
+  gamma_url: https://gamma-api.polymarket.com
+  clob_url: https://clob.polymarket.com
+  clob_mode: read_only
+  market_search:
+    keyword: bitcoin-up-or-down
+    timeframe_minutes: 5
+
+# Kronos defaults (P4+).
+kronos:
+  variant: kronos-mini      # kronos-mini | kronos-small
+  context_length: 512       # last N 1m candles fed to predictor
+  horizon_minutes: 5        # predict to end of current 5m window
+  device: auto              # auto | cuda | cpu
+  checkpoint_path: ""       # filled by P6

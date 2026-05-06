@@ -1,0 +1,77 @@
+# polymarket-kronos-btc — Makefile
+# All targets are documented in README.md. Phase 0 implements: setup, test, kill, clean.
+# Later phases fill in the stubbed targets.
+
+PY := .venv/bin/python
+UV := uv
+
+.PHONY: help setup test fetch-binance fetch-polymarket align prepare-kronos \
+        train-kronos-dryrun train-kronos backtest paper monitor kill clean
+
+help:
+	@echo "polymarket-kronos-btc — paper-trading only"
+	@echo ""
+	@echo "Phase 0 (ready):"
+	@echo "  make setup            uv sync (Python 3.12 + dev deps)"
+	@echo "  make test             pytest tests/"
+	@echo "  make kill             write KILL_SWITCH=1 to .env"
+	@echo "  make clean            remove .venv and caches"
+	@echo ""
+	@echo "Later phases (stubbed):"
+	@echo "  make fetch-binance        P1"
+	@echo "  make fetch-polymarket     P2"
+	@echo "  make align                P3"
+	@echo "  make prepare-kronos       P5"
+	@echo "  make train-kronos-dryrun  P6"
+	@echo "  make train-kronos         P6"
+	@echo "  make backtest             P7"
+	@echo "  make paper                P8"
+	@echo "  make monitor              P9"
+
+setup:
+	$(UV) sync --extra dev
+
+test:
+	$(UV) run pytest
+
+fetch-binance:
+	@echo "TODO Phase 1 — implement scripts/fetch_binance_btc_5m.py"
+
+fetch-polymarket:
+	@echo "TODO Phase 2 — implement scripts/fetch_polymarket_btc5m.py"
+
+align:
+	@echo "TODO Phase 3 — implement src/data/align.py"
+
+prepare-kronos:
+	@echo "TODO Phase 5 — implement scripts/prepare_kronos_finetune_data.py"
+
+train-kronos-dryrun:
+	@echo "TODO Phase 6 — implement scripts/run_kronos_predictor_finetune.sh (CPU dry run)"
+
+train-kronos:
+	@echo "TODO Phase 6 — implement scripts/run_kronos_predictor_finetune.sh"
+
+backtest:
+	@echo "TODO Phase 7 — implement scripts/run_backtest.py"
+
+paper:
+	@echo "TODO Phase 8 — implement src/paper/kronos_paper_bot.py"
+
+monitor:
+	@echo "TODO Phase 9 — implement src/monitoring/dashboard.py"
+
+# Kill switch: writes/updates .env so the running paper bot halts on next loop.
+kill:
+	@if [ ! -f .env ]; then cp .env.example .env; fi
+	@if grep -q '^KILL_SWITCH=' .env; then \
+		sed -i 's/^KILL_SWITCH=.*/KILL_SWITCH=1/' .env; \
+	else \
+		echo 'KILL_SWITCH=1' >> .env; \
+	fi
+	@echo "KILL_SWITCH=1 written to .env"
+
+clean:
+	rm -rf .venv .pytest_cache .ruff_cache .mypy_cache
+	find . -type d -name __pycache__ -prune -exec rm -rf {} +
+	@echo "Cleaned venv and caches. Run 'make setup' to recreate."

@@ -1,0 +1,23 @@
+# Backtest engine config. Inherits configs/default.yaml.
+
+extends: default.yaml
+
+backtest:
+  start_date: "2025-11-01"           # inclusive (UTC)
+  end_date:   "2026-04-30"           # exclusive (UTC)
+  walk_forward:
+    train_days: 120
+    test_days: 30
+  fees:
+    polymarket_taker_bps: 0          # placeholder; Polymarket has no maker/taker fee on BTC market
+  slippage_bps: 5
+  min_edge: 0.05
+  no_trade_zone: 0.02                # |p_up - 0.5| < this -> skip trade
+  intra_window:
+    enabled: true
+    decision_interval_seconds: 60    # multiple decision points per 5m window
+    max_trades_per_window: 2
+  reports:
+    summary_md: reports/backtest_summary.md
+    trades_csv: reports/backtest_trades.csv
+    calibration_md: reports/backtest_calibration.md

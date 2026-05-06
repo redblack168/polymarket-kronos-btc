@@ -1,0 +1,19 @@
+# Paper-trading bot config. Inherits configs/default.yaml.
+# This file overrides keys; missing keys fall through to default.
+
+extends: default.yaml
+
+cadence:
+  decision_interval_seconds: 60     # re-decide every 60s inside each 5m window
+  data_refresh_interval_seconds: 60 # also re-pull 1m candle each minute
+
+paper:
+  start_balance_usd: 1000.0
+  min_edge: 0.05
+  max_trades_per_day: 50
+  max_trades_per_window: 2
+  max_sim_position_usd: 100.0
+  max_daily_loss_usd: 50.0
+  state_db: data/processed/paper_state.sqlite
+  trade_log: logs/paper_bot.jsonl
+  decision_log: logs/paper_decisions.jsonl
