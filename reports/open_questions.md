@@ -21,20 +21,27 @@ behaviour assumptions.
    5m, the fetcher needs ~260 + ~52 pages = ~624 requests. Well within budget but
    tenacity retries should still handle 429 with exponential backoff.
 
-## P2 (CRITICAL — answered partially by 2026-05-07 probe)
+## P2 — RESOLVED (2026-05-07, follow-up probe)
 
-4. **Polymarket BTC 5m market discovery — markets not visibly enumerable.**
-   - **Status:** *blocking*. Probed Gamma `/markets` (700 active records),
-     Gamma `/events` (200 records, multiple keyword filters), and CLOB
-     `/markets` (20,000 records scanned for slug patterns `up-or-down`,
-     `5-minute`, `5min`, `5-min-`, `up-down`). **Zero matches** for a BTC 5m
-     up/down candle market.
-   - **Hypotheses:** (a) markets live behind a slug we haven't tried; (b) they
-     live behind a different endpoint; (c) the 5m BTC product does not exist
-     in production today.
-   - **Action:** find one real 5m BTC market in the Polymarket UI by hand,
-     copy its slug, and re-run a targeted probe. Until then P3/P7/P8 are
-     gated.
+4. **Polymarket BTC 5m market discovery.** ✅ Resolved. The series exists and
+   is heavily traded (~$24M / 24h volume); it didn't surface in the first
+   probe because every market carries the `Hide From New` tag, so the default
+   `/markets?closed=false&limit=100` listing skips it. Use `/events` with the
+   series ID instead.
+   - **Series:** `btc-up-or-down-5m`, id `10684`, recurrence `5m`, oracle
+     Chainlink BTC/USD (`https://data.chain.link/streams/btc-usd`).
+   - **Market slug pattern:** `btc-updown-5m-<unix_ts>` where `unix_ts` is the
+     UTC start-of-window timestamp. End of window = start + 300s. So the live
+     slug at time `T` is computable: `btc-updown-5m-{(int(T)//300)*300}`.
+   - **Enumerate active series:** `GET /events?series_id=10684&closed=false&order=endDate&ascending=true&limit=N`.
+   - **Resolved series:** same with `closed=true` to retrieve past resolved
+     markets for label generation.
+   - **Outcomes:** `["Up","Down"]` (in that order); `outcomePrices` mirrors.
+   - **Token IDs:** in `clobTokenIds` on each market — Up token first, Down token second.
+   - **CLOB price history:** `GET https://clob.polymarket.com/prices-history?market=<token_id>&interval=1d&fidelity=<seconds>`
+     returns `{history: [{t: unix_ts, p: price}, ...]}`.
+   - **Spread/liquidity (sample market):** spread 1¢, liquidity ~$15.5k,
+     vol_24hr ~$2.8k per single 5m market — well-traded, tight book.
    - **Artefacts:** `data/raw/polymarket_probe.json`,
      `reports/polymarket_schema.md`, `reports/research_plan.md`.
 5. **Token-price history endpoint.** CLOB exposes `/prices-history` for a market;

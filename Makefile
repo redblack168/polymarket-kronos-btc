@@ -41,7 +41,10 @@ fetch-binance-sample:
 	$(UV) run python scripts/fetch_binance_btc_5m.py --lookback-days 7
 
 fetch-polymarket:
-	@echo "TODO Phase 2 — implement scripts/fetch_polymarket_btc5m.py"
+	$(UV) run python scripts/fetch_polymarket_btc5m.py --max-events 500
+
+fetch-polymarket-sample:
+	$(UV) run python scripts/fetch_polymarket_btc5m.py --max-events 50 --token-history
 
 align:
 	@echo "TODO Phase 3 — implement src/data/align.py"

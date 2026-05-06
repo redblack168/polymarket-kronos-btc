@@ -12,38 +12,32 @@
    up-rate is **49.88%**, lag-1 autocorr is **+0.031**, naive momentum and
    mean-reversion baselines sit at **47.64%** and **52.36%** respectively. Any
    model edge has to clear that bar AND overcome Polymarket spread/slippage.
-3. **🚩 Polymarket BTC 5m Up/Down markets are not visible via the public APIs.**
-   - Probed Gamma `/markets`: 700 active records sampled, **0 matched a 5m
-     up/down BTC pattern** (what surfaces is `MicroStrategy sells by …`, `BTC
-     hits $150k by …`, etc. — long-horizon bets).
-   - Probed Gamma `/events` with `q=bitcoin` and `tag=crypto`: same outcome.
-   - Scanned **20,000 CLOB markets** for slug patterns `up-or-down`, `5-minute`,
-     `5min`, `5-min-`, `up-down`: zero genuine matches.
-   - Raw probe artefacts: `data/raw/polymarket_probe.json`,
-     `reports/polymarket_schema.md`.
+3. **✅ Polymarket BTC 5m markets located.** Series `btc-up-or-down-5m`
+   (id `10684`), recurrence `5m`, resolved against Chainlink BTC/USD
+   (`https://data.chain.link/streams/btc-usd`). Series volume ~$24M / 24h, total
+   liquidity ~$2.4M. Markets carry the `Hide From New` tag, so the default
+   `/markets` listing skips them — must use `/events?series_id=10684`.
+   - Slug pattern: `btc-updown-5m-{unix_window_start_seconds}` (300s grid).
+   - Outcomes `["Up","Down"]`; `clobTokenIds[0]` = Up token, `[1]` = Down.
+   - CLOB price history at `/prices-history?market=<token_id>&interval=…&fidelity=…`.
+   - Smoke fetch (60 markets): resolved sample 16 Up / 14 Down (53.3%), open
+     markets imply mean Up=0.507 (≈ coin flip). Median single-market liquidity
+     $8.4k; 1¢ tick / 1¢ spread on actively-quoted markets.
 
 ## What this means for the project
 
-The brief's premise — "trade Polymarket BTC 5m Up/Down markets" — needs an
-upstream answer before P3 (label alignment), P7 (backtest), and P8 (paper bot)
-can be implemented honestly. Implementing those phases without confirmed market
-data would mean fabricating the trading surface, which violates the project's
-"no fake labels / no fake backtest results" rule (CLAUDE.md).
+P3 (label alignment), P7 (backtest), and P8 (paper bot) are now **unblocked**
+on the Polymarket side. We have:
 
-There are three plausible explanations and each has a different next step:
+- A reliable enumeration path (`/events?series_id=10684`).
+- A computable live slug at runtime (`btc-updown-5m-{(unix//300)*300}`).
+- Token IDs and CLOB price history for both Up and Down.
+- A clear oracle for label generation (Chainlink BTC/USD).
 
-| Hypothesis | What to do |
-|---|---|
-| (A) Markets exist but live behind a slug/tag we haven't tried (e.g. neg-risk markets, a specific event collection, or a pre-registered cron-issued market series). | Open the live Polymarket UI, find an active 5m BTC market by hand, copy the slug, and grep our probe results for it. One real example unlocks the whole alignment pipeline. |
-| (B) Markets exist on a different platform (Polymarket's "trade" UI, not the prediction-market book), with a separate API. | Inspect the network tab on `polymarket.com/markets` while a 5m market is live. Document the actual endpoint. |
-| (C) The 5m BTC market product does not exist in production today. | Pivot scope: keep building the BTC-direction forecasting stack (P1 + Kronos) but treat Polymarket integration as research-grade until a real market is identified. Backtest against synthetic 5m Up/Down outcomes derived from Binance directly (clearly labelled as synthetic). |
-
-**Recommended path for now (default unless told otherwise):** continue building
-the *model* side (Phases 4–6 Kronos integration and fine-tune prep) on Binance
-data alone, with the alignment/backtest/paper layers gated until the Polymarket
-market surface is confirmed. That sequencing keeps the most valuable work
-moving while the upstream question gets answered, and avoids building anything
-fake.
+Per the user direction, the next sequence is **α (model-first)**: continue
+to P4 (Kronos vendor + adapter) using local Binance data, in parallel with
+incrementally extending P2 (full historical series fetch, Chainlink oracle
+proxy work in P3) as bandwidth permits.
 
 ## What's runnable today
 
@@ -111,8 +105,8 @@ single source of truth regardless of host. SSH user is set via the
 |---|---|---|
 | P0 foundation | ✅ done | tests green, lint+types clean |
 | P1 Binance fetcher | ✅ done | smoke fetch of 7d works; 180d ready |
-| P2 Polymarket data | 🚧 partial | schema probe shipped; full fetcher gated on identifying the 5m markets |
-| P3 alignment | ⏸ blocked on P2 confirmation |
+| P2 Polymarket data | ✅ done (smoke) | series enumerator + read-only CLOB fetcher; smoke pull of 60 markets validated |
+| P3 alignment | ▶ unblocked | join Polymarket windows ↔ Binance 5m close ↔ label_up |
 | P4 Kronos integration | ▶ next | unblocked — only needs Binance data; runs locally on RTX 4060 |
 | P5 fine-tune prep | ▶ unblocked once P4 lands; runs locally |
 | P6 fine-tune execute | ▶ CPU dry-run local; **GPU run on `192.168.8.181` (RTX 3090)** |
@@ -121,18 +115,8 @@ single source of truth regardless of host. SSH user is set via the
 | P9 monitoring | ⏸ partially unblocked — can show data refresh, model state |
 | P10 risk + smoke tests | ⏳ runs alongside others |
 
-## Decision needed from the user
+## Resolved 2026-05-07
 
-Choose one (or override):
-
-- **Option α — pivot to model-first.** Build P4–P6 (Kronos) on Binance data,
-  document Polymarket as deferred. Lowest risk. Unlocks fine-tuning of a
-  generic BTC 5m direction predictor. Still no real-money exposure.
-- **Option β — find the markets first.** Pause new code; spend time in the
-  Polymarket UI/network tab to identify a real 5m BTC market, then resume
-  P2/P3 with a concrete schema example. Best if we're confident the markets
-  exist.
-- **Option γ — synthetic Polymarket.** Build P3/P7/P8 against a synthetic 5m
-  Up/Down market derived from Binance terminal close, clearly labelled as a
-  research stand-in until real markets are wired. Gives an end-to-end paper
-  bot today; defers the real-Polymarket plumbing.
+User supplied the live event URL (`/event/btc-updown-5m-1778084700`); follow-up
+probe found the series. Per user direction the path is **α (model-first)**:
+continue to P4 next.
