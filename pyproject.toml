@@ -31,6 +31,8 @@ ml = [
   "numpy>=1.26",
   "einops>=0.8",
   "huggingface_hub>=0.23",
+  "safetensors>=0.4",
+  "tqdm>=4",
 ]
 dash = [
   "streamlit>=1.36",
