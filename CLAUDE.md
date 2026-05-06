@@ -54,12 +54,32 @@ update `configs/default.yaml` and document in `reports/open_questions.md`.
 ## Kronos usage
 
 - Repo: `shiyu-coder/Kronos`. Cloned to `vendor/Kronos/` in P4 (gitignored).
-- Variants used: `kronos-mini` (default), `kronos-small` (P6+ if VRAM allows).
-- Hardware: RTX 4060 Laptop, 8 GB VRAM. Inference fits; fine-tune is on the bubble.
+- Variants used: `kronos-mini` (default), `kronos-small` (P6+).
 - Adapter: `src/kronos/adapter.py` wraps `KronosPredictor`, exposes
   `predict(last_512_1m_candles) -> {p_up, expected_terminal, confidence}`.
 - **Verify the API by reading `vendor/Kronos/examples/` before writing the adapter.**
   Do not invent function signatures.
+
+### Two-tier compute setup
+
+| Role | Host | GPU | Used for |
+|---|---|---|---|
+| Local dev | Arch laptop (this box) | RTX 4060 Laptop, 8 GB | Code, tests, data fetch, **inference**, dry-runs |
+| Fine-tune | Windows host **`192.168.8.181`** | RTX 3090, 24 GB | Kronos tokenizer + predictor fine-tuning (P6) |
+
+The Windows host already runs Ollama on `:11434` and a Hyperopt service on
+`:18300` (per `/home/cola/CLAUDE.md`). For Kronos fine-tunes:
+
+- Push training data + `vendor/Kronos/` over SSH or rsync to the Windows host.
+- Run `scripts/run_kronos_predictor_finetune.sh` there with `torchrun
+  --nproc_per_node=1`.
+- Pull best checkpoints back into `checkpoints/kronos_btc5m/` on this box for
+  local inference.
+- `reports/best_checkpoint.txt` records the active checkpoint regardless of
+  which host produced it.
+
+CPU dry-runs for the fine-tune scripts (P6 acceptance gate) still run locally;
+**only the GPU step moves to the 3090**.
 
 ## Standard commands
 

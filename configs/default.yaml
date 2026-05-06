@@ -55,3 +55,8 @@ kronos:
   horizon_minutes: 5        # predict to end of current 5m window
   device: auto              # auto | cuda | cpu
   checkpoint_path: ""       # filled by P6
+  # Fine-tuning is offloaded to the RTX 3090 host. Local box runs inference
+  # and dry-runs only. See CLAUDE.md "Two-tier compute setup".
+  finetune_host: "192.168.8.181"
+  finetune_user: ""         # set in .env, never committed
+  finetune_remote_dir: "C:/kronos_btc5m"

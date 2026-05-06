@@ -35,7 +35,10 @@ test:
 	$(UV) run pytest
 
 fetch-binance:
-	@echo "TODO Phase 1 — implement scripts/fetch_binance_btc_5m.py"
+	$(UV) run python scripts/fetch_binance_btc_5m.py
+
+fetch-binance-sample:
+	$(UV) run python scripts/fetch_binance_btc_5m.py --lookback-days 7
 
 fetch-polymarket:
 	@echo "TODO Phase 2 — implement scripts/fetch_polymarket_btc5m.py"

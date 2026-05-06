@@ -21,12 +21,22 @@ behaviour assumptions.
    5m, the fetcher needs ~260 + ~52 pages = ~624 requests. Well within budget but
    tenacity retries should still handle 429 with exponential backoff.
 
-## P2 (deferred)
+## P2 (CRITICAL — answered partially by 2026-05-07 probe)
 
-4. **Polymarket BTC 5m market discovery.** Exact slug pattern unknown until first
-   fetch (the keyword `bitcoin-up-or-down` in `configs/default.yaml::polymarket.market_search.keyword`
-   is a hypothesis). The fetcher must enumerate Gamma markets, filter by keyword,
-   and log the actual slug pattern observed.
+4. **Polymarket BTC 5m market discovery — markets not visibly enumerable.**
+   - **Status:** *blocking*. Probed Gamma `/markets` (700 active records),
+     Gamma `/events` (200 records, multiple keyword filters), and CLOB
+     `/markets` (20,000 records scanned for slug patterns `up-or-down`,
+     `5-minute`, `5min`, `5-min-`, `up-down`). **Zero matches** for a BTC 5m
+     up/down candle market.
+   - **Hypotheses:** (a) markets live behind a slug we haven't tried; (b) they
+     live behind a different endpoint; (c) the 5m BTC product does not exist
+     in production today.
+   - **Action:** find one real 5m BTC market in the Polymarket UI by hand,
+     copy its slug, and re-run a targeted probe. Until then P3/P7/P8 are
+     gated.
+   - **Artefacts:** `data/raw/polymarket_probe.json`,
+     `reports/polymarket_schema.md`, `reports/research_plan.md`.
 5. **Token-price history endpoint.** CLOB exposes `/prices-history` for a market;
    confirm path and parameters at fetch time. Save the raw response alongside the
    normalized JSONL so schema drift is visible.

@@ -64,6 +64,9 @@ class KronosCfg(BaseModel):
     horizon_minutes: int = 5
     device: str = "auto"
     checkpoint_path: str = ""
+    finetune_host: str = ""
+    finetune_user: str = ""
+    finetune_remote_dir: str = ""
 
 
 class PaperCfg(BaseModel):
