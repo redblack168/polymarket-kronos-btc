@@ -50,7 +50,10 @@ align:
 	@echo "TODO Phase 3 — implement src/data/align.py"
 
 prepare-kronos:
-	@echo "TODO Phase 5 — implement scripts/prepare_kronos_finetune_data.py"
+	$(UV) run python scripts/prepare_kronos_finetune_data.py
+
+prepare-kronos-dryrun:
+	$(UV) run python scripts/prepare_kronos_finetune_data.py --no-write-csv
 
 train-kronos-dryrun:
 	@echo "TODO Phase 6 — implement scripts/run_kronos_predictor_finetune.sh (CPU dry run)"

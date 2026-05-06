@@ -89,7 +89,8 @@ make test                  # pytest (P0)
 make fetch-binance         # P1
 make fetch-polymarket      # P2
 make align                 # P3
-make prepare-kronos        # P5
+make prepare-kronos        # P5 — generates data/features/kronos/btcusdt_1m_kronos.csv
+make prepare-kronos-dryrun # P5 — validators + report only, no CSV written
 make train-kronos-dryrun   # P6
 make train-kronos          # P6
 make backtest              # P7

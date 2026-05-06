@@ -108,7 +108,7 @@ single source of truth regardless of host. SSH user is set via the
 | P2 Polymarket data | ✅ done (smoke) | series enumerator + read-only CLOB fetcher; smoke pull of 60 markets validated |
 | P3 alignment | ▶ unblocked | join Polymarket windows ↔ Binance 5m close ↔ label_up |
 | P4 Kronos integration | ✅ done | adapter + calibration report; zero-shot is coin flip |
-| P5 fine-tune prep | ▶ next | targeted to fix the bearish bias + lift accuracy ≥ 0.57 |
+| P5 fine-tune prep | ✅ done | 259,200-row Kronos CSV; train 181k / val 38.9k / test 38.9k; verified by Kronos's own Dataset class |
 | P6 fine-tune execute | ▶ CPU dry-run local; **GPU run on `192.168.8.181` (RTX 3090)** |
 | P7 backtest | ⏸ blocked on P3 OR pivot to synthetic-5m-Up/Down on Binance |
 | P8 paper bot | ⏸ blocked on P3 + live Polymarket markets |
@@ -145,3 +145,28 @@ sample using `kronos-small` zero-shot, sample_count=8, T=1.0, top_p=0.9:
 
 180-day Binance pull also done in parallel: 259,200 1m + 51,840 5m candles,
 0 dups, partitioned monthly.
+
+## P5 done — fine-tune dataset built and verified
+
+`scripts/prepare_kronos_finetune_data.py` converts
+`data/raw/binance/btcusdt_1m/*.parquet` → `data/features/kronos/btcusdt_1m_kronos.csv`
+(20 MB, 259,200 rows). Walk-forward 70/15/15 temporal split per
+`configs/kronos_finetune.yaml`:
+
+| split | rows | window | training samples |
+|---|---:|---|---:|
+| train | 181,440 | 2025-11-07 → 2026-03-13 | 180,923 |
+| val | 38,880 | 2026-03-13 → 2026-04-09 | 38,363 |
+| test | 38,880 | 2026-04-09 → 2026-05-06 | 38,363 |
+
+The test slice is the most recent 27 days — model never trains or early-stops
+on it. After P6 fine-tune, calibration MUST run on the test slice only.
+
+Senior-quant override: the Kronos template config ships with `train/val/test =
+0.9/0.1/0.0` (no held-out test set), unsuitable for a deployment. Our config
+sets 0.7/0.15/0.15. Validators: 0 dups, 0 gaps, 0 NaNs, 0 OHLC violations on
+the full 180-day stretch. End-to-end smoke: Kronos's own `CustomKlineDataset`
+loads the CSV and returns correctly-shaped `(518, 6)` tensors for all three
+splits.
+
+Reports: `reports/kronos_prep.{md,json}`.

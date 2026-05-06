@@ -1,0 +1,39 @@
+{
+  "validation": {
+    "rows": 259200,
+    "first_ts": "2025-11-07 16:43:00",
+    "last_ts": "2026-05-06 16:42:00",
+    "duplicates": 0,
+    "gaps_count": 0,
+    "gaps_total_missing_minutes": 0,
+    "biggest_gap_minutes": 0,
+    "nan_rows": 0,
+    "ohlc_violations": 0,
+    "negative_volume": 0,
+    "negative_amount": 0,
+    "insufficient_for_window": false,
+    "errors": [],
+    "warnings": []
+  },
+  "split": {
+    "train_ratio": 0.7,
+    "val_ratio": 0.15,
+    "test_ratio": 0.15,
+    "train_rows": 181440,
+    "val_rows": 38880,
+    "test_rows": 38880,
+    "train_first_ts": "2025-11-07 16:43:00",
+    "train_last_ts": "2026-03-13 16:42:00",
+    "val_first_ts": "2026-03-13 16:43:00",
+    "val_last_ts": "2026-04-09 16:42:00",
+    "test_first_ts": "2026-04-09 16:43:00",
+    "test_last_ts": "2026-05-06 16:42:00",
+    "expected_train_windows": 180924,
+    "expected_val_windows": 38364,
+    "expected_test_windows": 38364
+  },
+  "input_dir": "/home/cola/polymarket/data/raw/binance/btcusdt_1m",
+  "output_csv": "/home/cola/polymarket/data/features/kronos/btcusdt_1m_kronos.csv",
+  "config": "/home/cola/polymarket/configs/kronos_finetune.yaml",
+  "rows": 259200
+}
