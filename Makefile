@@ -47,7 +47,7 @@ fetch-polymarket-sample:
 	$(UV) run python scripts/fetch_polymarket_btc5m.py --max-events 50 --token-history
 
 align:
-	@echo "TODO Phase 3 — implement src/data/align.py"
+	$(UV) run python scripts/align_btc5m.py
 
 prepare-kronos:
 	$(UV) run python scripts/prepare_kronos_finetune_data.py
@@ -71,7 +71,19 @@ push-kronos-to-3090:
 	scripts/push_kronos_to_3090.sh
 
 backtest:
-	@echo "TODO Phase 7 — implement scripts/run_backtest.py"
+	$(UV) run python scripts/run_backtest.py --model coin-flip
+
+backtest-momentum:
+	$(UV) run python scripts/run_backtest.py --model momentum
+
+backtest-meanrev:
+	$(UV) run python scripts/run_backtest.py --model mean-rev
+
+backtest-perfect:
+	$(UV) run python scripts/run_backtest.py --model perfect-foresight
+
+backtest-kronos:
+	$(UV) run python scripts/run_backtest.py --model kronos --kronos-samples 8
 
 paper:
 	@echo "TODO Phase 8 — implement src/paper/kronos_paper_bot.py"

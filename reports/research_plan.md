@@ -110,7 +110,7 @@ single source of truth regardless of host. SSH user is set via the
 | P4 Kronos integration | ✅ done | adapter + calibration report; zero-shot is coin flip |
 | P5 fine-tune prep | ✅ done | 259,200-row Kronos CSV; train 181k / val 38.9k / test 38.9k; verified by Kronos's own Dataset class |
 | P6 fine-tune execute | ✅ launchers + dry-run | local GPU dry-run passes (2.15 min, 1 epoch); real run goes to **`192.168.8.181` RTX 3090** |
-| P7 backtest | ⏸ blocked on P3 OR pivot to synthetic-5m-Up/Down on Binance |
+| P7 backtest | ✅ engine done (30 windows) | trade-lifecycle FSM live; baselines validate engine; needs richer token-history sample for at-scale runs |
 | P8 paper bot | ⏸ blocked on P3 + live Polymarket markets |
 | P9 monitoring | ⏸ partially unblocked — can show data refresh, model state |
 | P10 risk + smoke tests | ⏳ runs alongside others |
@@ -221,3 +221,57 @@ both `configs/paper.yaml::paper.trade_lifecycle` and
 Both backtest and paper bot must enforce identical rules — duplicated on
 purpose so the values can be swept independently if needed, but a deviation
 between them = backtest will overstate live PnL.
+
+## P3 + P7 done — alignment + backtest engine live
+
+**P3 alignment** (`src/data/align.py`, `make align`):
+- Joins Binance 5m bars + Polymarket markets into one record per 5m window:
+  `slug, window_start/end, start_close, end_close, return_bps, label_up,
+  market_up_price_open/close, closed, accepting_orders, spread, liquidity,
+  volume_24hr, up/down_token_id`.
+- Output: `data/processed/btc5m_polymarket_aligned.parquet`.
+- 30 closed + 16 open windows on the smoke fetch; resolved label_up rate
+  exactly **0.500** (clean 50/50 split, matches EDA), return_bps mean ~0,
+  std ~7.
+
+**P7 backtest engine** (`src/backtest/engine.py` + `scripts/run_backtest.py`):
+- Implements the full trade-lifecycle FSM: `SCANNING → ENTER → HOLDING →
+  CLOSE_{TP,SL,EDGE_GONE,TIMESTOP,RESOLVE}`. Per-window 60s decision ticks.
+- Token Up price intra-window: real CLOB history when present, else a
+  Black-Scholes-style proxy from BTC drift (`Φ(drift_so_far / σ_remaining)`,
+  σ calibrated from EDA at 4.65 bps/min).
+- Costs: slippage_bps (entry+exit) + Polymarket fees_bps (0 by default).
+- Models supported: `coin-flip`, `momentum`, `mean-rev`, `perfect-foresight`,
+  `kronos`. Wire via `--model`.
+- Outputs: `reports/backtest_{summary.md,summary.json,trades.csv,equity.csv}`.
+- Targets: `make backtest{,-momentum,-meanrev,-perfect,-kronos}`.
+
+Baseline validation (30-window sample, $10/trade, $1000 start):
+
+| Model | Trades | Win rate | PnL | Drawdown | Notes |
+|---|---:|---:|---:|---:|---|
+| coin-flip | 0 | nan | $0 | $0 | never has edge ≥ 5% above 0.5 — engine filters correctly |
+| momentum | 29 | 0.345 | -$35.59 | -$52.57 | loses; matches EDA finding (5m BTC slightly mean-reverting) |
+| mean-rev | 30 | 0.600 | +$15.27 | -$27.04 | wins on this sample; 18 TP / 12 SL |
+| perfect-foresight | 30 | 0.733 | +$50.95 | -$21.53 | upper bound; 22 TP / 8 SL — even cheating loses some via SL on intra-window zig-zag |
+
+The 27% perfect-foresight loss rate is a *real* signal: our default
+`sl_token_move=0.10` is tight relative to typical intra-window noise. A
+follow-up sweep should test sl ∈ {0.10, 0.15, 0.20} once we have more
+markets to backtest against.
+
+**Sample size caveat:** 30 windows is tiny. Need to re-run at scale once
+the polymarket fetcher pulls more closed markets (current cap was 30).
+
+## P6 GPU run live on 192.168.8.181
+
+Real fine-tune kicked off on the 3090 host: 1 tokenizer epoch + 5 basemodel
+epochs at batch 64 on 259,200-row CSV. uv 0.11.11 + Python 3.12 + torch
+2.11.0+cu130 confirmed on Windows. Process pid stable at 1.4 GB working
+set, GPU 96%, VRAM 8.2 GB. ETA ~3h. Best checkpoint will land at
+`C:\kronos_btc5m\checkpoints\kronos_btc5m\btcusdt_1m_5m_horizon\basemodel\
+best_model\`; pull back via `PULL_AFTER=1 make push-kronos-to-3090` (or
+the reverse rsync once finished).
+
+After fine-tune lands: re-run `scripts/kronos_calibration.py` on the test
+slice only, then `make backtest-kronos` to compare against the baselines.
