@@ -275,3 +275,66 @@ the reverse rsync once finished).
 
 After fine-tune lands: re-run `scripts/kronos_calibration.py` on the test
 slice only, then `make backtest-kronos` to compare against the baselines.
+
+## P6 result — fine-tune lifted calibration but not yet profitable
+
+Fine-tune completed in ~70 minutes on the 3090 (1 tokenizer + 5 basemodel
+epochs at batch 64). Pulled checkpoints back to
+`checkpoints/kronos_btc5m/btcusdt_1m_5m_horizon/{tokenizer,basemodel}/best_model/`.
+
+Calibration on the held-out **test slice** (last 15% of 180-day data, model
+never saw it during training):
+
+| Predictor | Accuracy | Brier (↓ better) | Δ vs zero-shot |
+|---|---:|---:|---|
+| **Kronos fine-tuned** | **0.540** | **0.274** | acc +0.04, Brier −0.029 |
+| Kronos zero-shot | 0.500 | 0.303 | — |
+| Majority (P=0.5) | 0.560 | 0.250 | |
+| Momentum | 0.430 | 0.570 | |
+| Mean-reversion | 0.570 | 0.430 | |
+
+The fine-tune **moved the model in the right direction** — accuracy +4pp
+and Brier closer to optimal — but it has **not yet cleared the bar I set**
+(≥0.57 accuracy AND ≤0.25 Brier). Mean-reversion still beats it on
+accuracy; majority (constant 0.5) still beats it on Brier.
+
+Fine-tuned Kronos in the trading backtest (30 closed windows, $10/trade):
+
+| Model | Trades | Win | PnL | Drawdown | Exits |
+|---|---:|---:|---:|---:|---|
+| coin-flip | 0 | — | $0 | $0 | (no edge ≥5%) |
+| momentum | 29 | 34.5% | -$35.59 | -$52.57 | SL:19, TP:10 |
+| **kronos-finetuned** | **30** | **50.0%** | **-$15.36** | -$46.32 | TP:14, SL:10, EDGE_GONE:5, RESOLVE:1 |
+| mean-rev | 30 | 60.0% | +$15.27 | -$27.04 | TP:18, SL:12 |
+| perfect-foresight | 30 | 73.3% | +$50.95 | -$21.53 | TP:22, SL:8 |
+
+Honest read: improvement vs zero-shot, but still not profitable after fees
+and slippage on this tiny sample. Sample of 30 windows is too small to draw
+strong conclusions either way (perfect-foresight loses 27% — below
+statistical significance for a sample like this).
+
+Reports: `kronos_calibration_finetuned.{md,json,_per_window.csv}`,
+`backtest_summary_kronos_ft.md`.
+
+## Decision gate before P8 (paper bot)
+
+CLAUDE.md mandates `assert_paper_only()` on the bot, but even with
+paper-only safety we should not run a live bot whose backtest loses money.
+Three options:
+
+α — **Push the model further.** Re-run fine-tune with longer schedule
+    (e.g. 10–15 basemodel epochs, batch 128, possibly cosine LR). Expand
+    polymarket fetch to fetch all closed markets (currently capped at 30
+    in our smoke pull) so we can backtest at scale. Then re-evaluate.
+
+β — **Tune the strategy.** Sweep min_edge ∈ {0.05, 0.08, 0.10}, sl ∈ {0.10,
+    0.15, 0.20}, time_stop ∈ {180, 240, 300}, plus model temperature/top-p.
+    With the current model, can we find a regime where it makes money?
+
+γ — **Build P8 infra now (paper-only, not actually trading).** Wire up
+    paper bot scaffolding so when the model crosses the bar we are ready.
+    Do not run the bot in any mode until calibration improves.
+
+Recommended sequence: **β + α in parallel**, do not start γ until α has
+re-cleared the calibration bar. β can be done quickly on the existing
+sample; α requires another fine-tune run.

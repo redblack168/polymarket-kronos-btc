@@ -80,9 +80,21 @@ class PerfectForesightModel:
 class KronosBacktestModel:
     """Adapter from the Kronos predictor to the engine's ModelPredictor protocol."""
 
-    def __init__(self, variant: str, sample_count: int = 8, device: str = "auto") -> None:
+    def __init__(
+        self,
+        variant: str,
+        sample_count: int = 8,
+        device: str = "auto",
+        tokenizer_path: str | None = None,
+        model_path: str | None = None,
+    ) -> None:
         from src.kronos.adapter import KronosBTC5mPredictor
-        self.predictor = KronosBTC5mPredictor(variant=variant, device=device)
+        self.predictor = KronosBTC5mPredictor(
+            variant=variant,
+            device=device,
+            tokenizer_path=tokenizer_path,
+            model_path=model_path,
+        )
         self.sample_count = sample_count
 
     def p_up(self, candles_1m: pd.DataFrame, *, anchor_ts: pd.Timestamp) -> float:
@@ -96,7 +108,16 @@ class KronosBacktestModel:
         return float(fc.p_up)
 
 
-def _build_model(name: str, candles_1m: pd.DataFrame, *, kronos_variant: str, kronos_samples: int, kronos_device: str) -> ModelPredictor:
+def _build_model(
+    name: str,
+    candles_1m: pd.DataFrame,
+    *,
+    kronos_variant: str,
+    kronos_samples: int,
+    kronos_device: str,
+    kronos_tokenizer_path: str | None,
+    kronos_model_path: str | None,
+) -> ModelPredictor:
     if name == "coin-flip":
         return CoinFlipModel()
     if name == "momentum":
@@ -106,7 +127,13 @@ def _build_model(name: str, candles_1m: pd.DataFrame, *, kronos_variant: str, kr
     if name == "perfect-foresight":
         return PerfectForesightModel(candles_1m)
     if name == "kronos":
-        return KronosBacktestModel(kronos_variant, sample_count=kronos_samples, device=kronos_device)
+        return KronosBacktestModel(
+            kronos_variant,
+            sample_count=kronos_samples,
+            device=kronos_device,
+            tokenizer_path=kronos_tokenizer_path,
+            model_path=kronos_model_path,
+        )
     raise ValueError(f"unknown --model {name!r}")
 
 
@@ -122,6 +149,12 @@ def main() -> int:
                         choices=["kronos-mini", "kronos-small", "kronos-base"])
     parser.add_argument("--kronos-samples", type=int, default=8)
     parser.add_argument("--kronos-device", default="auto", choices=["auto", "cuda", "cpu"])
+    parser.add_argument("--kronos-tokenizer-path", default=None,
+                        help="local fine-tuned tokenizer dir (omit to use HF Hub variant)")
+    parser.add_argument("--kronos-model-path", default=None,
+                        help="local fine-tuned predictor dir (omit to use HF Hub variant)")
+    parser.add_argument("--report-suffix", default="",
+                        help="suffix appended to report filenames (e.g. '_finetuned')")
     parser.add_argument("--size-usd", type=float, default=10.0)
     parser.add_argument("--start-balance", type=float, default=1000.0)
     parser.add_argument("--include-open", action="store_true",
@@ -151,6 +184,8 @@ def main() -> int:
         kronos_variant=args.kronos_variant,
         kronos_samples=args.kronos_samples,
         kronos_device=args.kronos_device,
+        kronos_tokenizer_path=args.kronos_tokenizer_path,
+        kronos_model_path=args.kronos_model_path,
     )
 
     result = run_backtest(
@@ -170,10 +205,11 @@ def main() -> int:
 
     reports_dir = PROJECT_ROOT / "reports"
     reports_dir.mkdir(parents=True, exist_ok=True)
-    trades_csv = reports_dir / "backtest_trades.csv"
-    equity_csv = reports_dir / "backtest_equity.csv"
-    summary_json = reports_dir / "backtest_summary.json"
-    summary_md = reports_dir / "backtest_summary.md"
+    suf = args.report_suffix
+    trades_csv = reports_dir / f"backtest_trades{suf}.csv"
+    equity_csv = reports_dir / f"backtest_equity{suf}.csv"
+    summary_json = reports_dir / f"backtest_summary{suf}.json"
+    summary_md = reports_dir / f"backtest_summary{suf}.md"
 
     result.trades.to_csv(trades_csv, index=False)
     result.equity.to_csv(equity_csv, index=False)

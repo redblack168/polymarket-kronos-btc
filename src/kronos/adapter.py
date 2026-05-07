@@ -92,7 +92,15 @@ class KronosBTC5mPredictor:
         device: str = "auto",
         max_context: int | None = None,
         local_files_only: bool = False,
+        tokenizer_path: str | None = None,
+        model_path: str | None = None,
     ) -> None:
+        """Load a Kronos predictor.
+
+        - With both `tokenizer_path` and `model_path` set, loads fine-tuned
+          weights from local dirs (e.g. `checkpoints/kronos_btc5m/...`).
+        - Otherwise loads `variant` from the HuggingFace Hub.
+        """
         if variant not in VARIANT_TO_HF:
             raise ValueError(f"unknown Kronos variant: {variant!r}; choose from {list(VARIANT_TO_HF)}")
         self.variant = variant
@@ -109,13 +117,29 @@ class KronosBTC5mPredictor:
         else:
             self.device = device
 
+        # Local path overrides take priority. Check both must be provided
+        # together — using a local fine-tuned predictor with a stock
+        # tokenizer (or vice versa) is unsafe because the tokenizer's
+        # vocabulary depends on the data it was trained on.
+        if (tokenizer_path is None) != (model_path is None):
+            raise ValueError("tokenizer_path and model_path must both be set or both omitted")
+
+        tok_src = tokenizer_path or cfg["tokenizer"]
+        mod_src = model_path or cfg["model"]
         LOG.info(
             "kronos load",
-            extra={"variant": variant, "model_repo": cfg["model"], "tokenizer_repo": cfg["tokenizer"], "device": self.device, "max_context": self.max_context},
+            extra={
+                "variant": variant,
+                "tokenizer_src": tok_src,
+                "model_src": mod_src,
+                "device": self.device,
+                "max_context": self.max_context,
+                "local_finetune": tokenizer_path is not None,
+            },
         )
 
-        self._tokenizer = KronosTokenizer.from_pretrained(cfg["tokenizer"], local_files_only=local_files_only)
-        self._model = Kronos.from_pretrained(cfg["model"], local_files_only=local_files_only)
+        self._tokenizer = KronosTokenizer.from_pretrained(tok_src, local_files_only=local_files_only)
+        self._model = Kronos.from_pretrained(mod_src, local_files_only=local_files_only)
         self._predictor = KronosPredictor(
             self._model,
             self._tokenizer,

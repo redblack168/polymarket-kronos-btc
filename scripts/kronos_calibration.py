@@ -151,18 +151,44 @@ def main() -> int:
     parser.add_argument("--temperature", type=float, default=1.0)
     parser.add_argument("--top-p", type=float, default=0.9)
     parser.add_argument("--candles-dir", default=str(PROJECT_ROOT / "data" / "raw" / "binance" / "btcusdt_1m"))
+    parser.add_argument("--tokenizer-path", default=None,
+                        help="local fine-tuned tokenizer dir (with model.safetensors + config.json)")
+    parser.add_argument("--model-path", default=None,
+                        help="local fine-tuned predictor dir (with model.safetensors + config.json)")
+    parser.add_argument("--test-slice-only", action="store_true",
+                        help="restrict the calibration window to the last 15%% of the candles "
+                             "(matches configs/kronos_finetune.yaml::data.test_ratio so the model "
+                             "never trained or early-stopped on it)")
+    parser.add_argument("--report-suffix", default="",
+                        help="suffix appended to the report filenames (e.g. '_finetuned')")
     args = parser.parse_args()
 
     validate_env(PROJECT_ROOT)
     candles_dir = Path(args.candles_dir)
     df_1m = _load_1m(candles_dir)
+    if args.test_slice_only:
+        n = len(df_1m)
+        cut = int(n * 0.85)
+        df_1m = df_1m.iloc[cut:].reset_index(drop=True)
+        LOG.info("test-slice-only", extra={"trimmed_to": len(df_1m), "cut_at": cut, "from": str(df_1m['timestamp'].iloc[0])})
     LOG.info("calibration data", extra={"rows": len(df_1m), "first": str(df_1m["timestamp"].iloc[0]), "last": str(df_1m["timestamp"].iloc[-1])})
 
     anchors = _build_anchors(df_1m, n_windows=args.n_windows, lookback=args.lookback)
     LOG.info("calibration anchors", extra={"n": len(anchors), "first": str(anchors[0]) if anchors else None, "last": str(anchors[-1]) if anchors else None})
 
-    LOG.info("instantiating predictor", extra={"variant": args.variant, "device": args.device})
-    predictor = KronosBTC5mPredictor(variant=args.variant, device=args.device)
+    LOG.info(
+        "instantiating predictor",
+        extra={
+            "variant": args.variant, "device": args.device,
+            "tokenizer_path": args.tokenizer_path, "model_path": args.model_path,
+        },
+    )
+    predictor = KronosBTC5mPredictor(
+        variant=args.variant,
+        device=args.device,
+        tokenizer_path=args.tokenizer_path,
+        model_path=args.model_path,
+    )
 
     rows: list[WindowEval] = []
     t0 = time.perf_counter()
@@ -204,7 +230,8 @@ def main() -> int:
         }
         for r in rows
     ])
-    csv_path = PROJECT_ROOT / "reports" / "kronos_calibration_per_window.csv"
+    suffix = args.report_suffix
+    csv_path = PROJECT_ROOT / "reports" / f"kronos_calibration_per_window{suffix}.csv"
     df.to_csv(csv_path, index=False)
 
     summary: dict[str, Any] = {
@@ -238,7 +265,7 @@ def main() -> int:
             "candles_last": str(df_1m["timestamp"].iloc[-1]),
         },
     }
-    json_path = PROJECT_ROOT / "reports" / "kronos_calibration.json"
+    json_path = PROJECT_ROOT / "reports" / f"kronos_calibration{suffix}.json"
     json_path.write_text(json.dumps(summary, indent=2, default=str), encoding="utf-8")
 
     md = []
@@ -269,7 +296,7 @@ def main() -> int:
     md.append("- Sample size is small at {n}; do NOT take a 1-2pp accuracy difference as significant. Re-run on the 180-day fetch once it lands.".format(n=summary['n_windows']))
     md.append("")
 
-    md_path = PROJECT_ROOT / "reports" / "kronos_calibration.md"
+    md_path = PROJECT_ROOT / "reports" / f"kronos_calibration{suffix}.md"
     md_path.write_text("\n".join(md), encoding="utf-8")
     print(f"wrote {csv_path}")
     print(f"wrote {json_path}")

@@ -31,6 +31,10 @@ data/labels/**
 !data/**/.gitkeep
 checkpoints/**
 !checkpoints/.gitkeep
+# fine-tuned weights (large safetensors) — track config + path only
+!checkpoints/kronos_btc5m/**/best_model/config.json
+!checkpoints/kronos_btc5m/**/best_model/README.md
+!checkpoints/kronos_btc5m/**/config.runtime.yaml
 models/*.pt
 models/*.bin
 models/*.safetensors
