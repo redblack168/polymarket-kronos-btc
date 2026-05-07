@@ -553,3 +553,51 @@ Per-month PnL (the critical regime test):
    for a proper at-scale number (~3-4 hours).
 3. Sweep on the 2.25k stratified sample.
 4. Build P8 paper bot scaffolding (paper-only, full FSM + circuit breakers).
+
+## ⭐⭐⭐ MILESTONE 3 — head-to-head comparison: mean-rev > Kronos on OOS
+
+Three things shipped this round:
+1. **OOS validation** of the Kronos 15m result (`reports/oos_validation.md`)
+2. **Mean-rev sweep** on the 2,250 stratified sample, 18 cells, all profitable
+   (`reports/sweep_results_15m_2k_meanrev.md`)
+3. **P8 paper-bot scaffolding** with full FSM + structured guards
+   (`src/paper/`, `scripts/run_paper_bot.py`, `make paper{,-smoke}`).
+
+**Cross-strategy OOS ranking** (boundary 2026-03-13, same 655-trade OOS slice):
+
+| Strategy | OOS PnL | Avg/trade | OOS/IS ratio | DD |
+|---|---:|---:|---:|---:|
+| **meanrev e=0.08 tp=0.08 sl=0.15** | **+$174.02** | **$0.2657** | 0.250 | -$89.05 |
+| meanrev e=0.08 tp=0.08 sl=0.20    | +$149.83 | $0.2288 | 0.198 | -$102.87 |
+| kronos 15m h15                     | +$73.50  | $0.1122 | 0.151 | -$83.06 |
+| meanrev e=0.10 tp=0.08 sl=0.20    | +$45.90  | $0.0701 | 0.056 | -$166.29 |
+
+**Hard truth:** the deterministic mean-reversion baseline at the right
+hyperparameters beats the fine-tuned Kronos foundation model on OOS by
+**2.4×** — and runs in milliseconds with no GPU.
+
+**Why both decay OOS:** all four strategies have OOS/IS < 30%. Both models'
+IS PnL is concentrated in two big-move months (Nov 2025 +$1,228 / +$679,
+Mar 2026 +$447 / +$375). These are real high-vol regime moves that any
+directional strategy captures; the OOS slice (Apr-May 2026) was a calmer
+regime with thinner edge. A Kronos hyperparameter sweep won't fix this —
+it's structural to the data.
+
+**Senior-trader implications:**
+- For deployment economics, prefer **mean-rev e=0.08 tp=0.08 sl=0.15**
+  unless the Kronos sweep yields a cell that beats it on OOS.
+- $0.27/trade × 96 trades/day at $10 size ≈ $26/day = $780/month gross.
+  Real fees + slippage will erode some.
+- Mean-rev needs no fine-tune, no checkpoint, no GPU at inference.
+- Kronos's role becomes "ensemble member" or "regime detector" rather than
+  primary signal generator. The genuine value-add (EDGE_GONE bail-outs)
+  is real but is a risk-management feature, not an alpha source.
+
+**Next gate (per user's "if no good then sweep" instruction):**
+- The OOS result IS good enough to advance — mean-rev's $0.27/trade OOS
+  is a real (if thin) edge.
+- The honest forward test is **live paper-trading for 2-4 weeks** —
+  validate the OOS-extrapolated economics on real CLOB quotes (vs the
+  synthetic proxy used in the backtest).
+- Do NOT spend 17h on a Kronos sweep yet — the OOS-decay problem is
+  shared. A sweep won't change the qualitative answer.

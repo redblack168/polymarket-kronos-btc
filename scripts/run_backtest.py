@@ -165,6 +165,11 @@ def main() -> int:
     parser.add_argument("--start-balance", type=float, default=1000.0)
     parser.add_argument("--include-open", action="store_true",
                         help="also backtest open (unresolved) windows; default closed-only")
+    parser.add_argument("--override-min-edge", type=float, default=None)
+    parser.add_argument("--override-tp", type=float, default=None,
+                        help="override intra_window.tp_token_move")
+    parser.add_argument("--override-sl", type=float, default=None,
+                        help="override intra_window.sl_token_move")
     args = parser.parse_args()
 
     validate_env(PROJECT_ROOT)
@@ -195,13 +200,21 @@ def main() -> int:
         kronos_horizon=args.kronos_horizon,
     )
 
+    intra = cfg.backtest.intra_window
+    if args.override_tp is not None or args.override_sl is not None:
+        intra = intra.model_copy(update={
+            **({"tp_token_move": args.override_tp} if args.override_tp is not None else {}),
+            **({"sl_token_move": args.override_sl} if args.override_sl is not None else {}),
+        })
+    min_edge = args.override_min_edge if args.override_min_edge is not None else cfg.backtest.min_edge
+
     result = run_backtest(
         aligned=aligned,
         candles_1m_dir=Path(args.candles_dir),
         token_history_dir=Path(args.token_history_dir),
         model=model,
-        intra=cfg.backtest.intra_window,
-        min_edge=cfg.backtest.min_edge,
+        intra=intra,
+        min_edge=min_edge,
         no_trade_zone=cfg.backtest.no_trade_zone,
         slippage_bps=cfg.backtest.slippage_bps,
         fees_bps=cfg.backtest.fees.polymarket_taker_bps,
