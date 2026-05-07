@@ -17,3 +17,40 @@ paper:
   state_db: data/processed/paper_state.sqlite
   trade_log: logs/paper_bot.jsonl
   decision_log: logs/paper_decisions.jsonl
+
+  # ---------------------------------------------------------------------
+  # Intra-window trade lifecycle (TP / SL / re-evaluation)
+  # ---------------------------------------------------------------------
+  # Polymarket Up/Down tokens trade continuously between $0.01 and $0.99
+  # inside each 5m window — we don't have to hold to resolution. The bot
+  # opens a position when the model edge appears, then manages it tick by
+  # tick until ANY of:
+  #   - TP threshold hit (close in profit)
+  #   - SL threshold hit (close to cap loss)
+  #   - model edge collapses (close, redeploy capital next window)
+  #   - window end / resolution (close at last tradable price)
+  # See CLAUDE.md "Trade lifecycle" for the full state machine.
+  trade_lifecycle:
+    # Take-profit: close when token price moves >= this far in our favour
+    # from entry. Default = 50% of expected_edge captured (a senior-quant
+    # rule of thumb: lock in half the edge when you can).
+    tp_token_move: 0.05            # absolute price move (e.g. entry $0.50 -> exit $0.55)
+    tp_fraction_of_edge: 0.5       # used only if tp_token_move is null
+    # Stop-loss: close when token price moves >= this far against us.
+    # Default 2x the TP move — symmetric capture/risk would require >50%
+    # accuracy AFTER fees to be profitable; we tilt asymmetric to survive
+    # noise.
+    sl_token_move: 0.10            # absolute adverse move
+    sl_fraction_of_edge: 1.0       # fallback if sl_token_move is null
+    # Time-based exit: if not in profit by this many seconds into the
+    # window, close to free up capital. Prevents drift to resolution on
+    # losing trades.
+    time_stop_seconds: 240         # 4 minutes into the 5m window
+    # Edge-collapse exit: if model P(up) drifts back inside the no-trade
+    # zone (or flips sign), close.
+    edge_collapse_threshold: 0.02  # abs distance to 0.5 below which we exit
+    # Minimum hold to avoid same-tick exit caused by quote noise.
+    min_hold_seconds: 30
+    # Skip re-entry on the same window after an exit (per-window cap is
+    # also enforced by max_trades_per_window).
+    re_entry_blocked: true

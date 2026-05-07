@@ -109,7 +109,7 @@ single source of truth regardless of host. SSH user is set via the
 | P3 alignment | ▶ unblocked | join Polymarket windows ↔ Binance 5m close ↔ label_up |
 | P4 Kronos integration | ✅ done | adapter + calibration report; zero-shot is coin flip |
 | P5 fine-tune prep | ✅ done | 259,200-row Kronos CSV; train 181k / val 38.9k / test 38.9k; verified by Kronos's own Dataset class |
-| P6 fine-tune execute | ▶ CPU dry-run local; **GPU run on `192.168.8.181` (RTX 3090)** |
+| P6 fine-tune execute | ✅ launchers + dry-run | local GPU dry-run passes (2.15 min, 1 epoch); real run goes to **`192.168.8.181` RTX 3090** |
 | P7 backtest | ⏸ blocked on P3 OR pivot to synthetic-5m-Up/Down on Binance |
 | P8 paper bot | ⏸ blocked on P3 + live Polymarket markets |
 | P9 monitoring | ⏸ partially unblocked — can show data refresh, model state |
@@ -170,3 +170,54 @@ loads the CSV and returns correctly-shaped `(518, 6)` tensors for all three
 splits.
 
 Reports: `reports/kronos_prep.{md,json}`.
+
+## P6 done — fine-tune launchers + local plumbing test
+
+Built `scripts/kronos_train.py` (Python wrapper) plus thin shell launchers
+(`run_kronos_finetune.sh`, `run_kronos_tokenizer_finetune.sh`,
+`run_kronos_predictor_finetune.sh`) so that `make train-kronos-dryrun`,
+`make train-kronos`, `make train-kronos-tokenizer`,
+`make train-kronos-predictor` all work end-to-end. Wraps Kronos's own
+`train_sequential.py` with the safety controls the brief mandates:
+
+- **GPU detection**: dry-run uses GPU when present (CPU is impractical even
+  on a 5,000-row subset of a 24.7M-param model — verified by killing a
+  90-minute CPU run that hadn't completed one epoch). Real run honours the
+  `--cpu` flag.
+- **Backup before overwrite**: any existing `checkpoints/<exp_name>/` dir
+  is renamed to `<dir>.bak.<ts>` before the new run starts.
+- **Best-checkpoint discovery**: after a successful real run, the path of
+  `<base_save_path>/basemodel/best_model/` is written to
+  `reports/best_checkpoint.txt` for downstream consumption.
+- **Dry-run isolation**: writes its temp config and outputs into `/tmp/`
+  and never touches `checkpoints/` (verified clean post-run).
+- **Remote handoff**: `scripts/push_kronos_to_3090.sh` rsyncs code +
+  prepared CSV to `${KRONOS_FINETUNE_USER}@192.168.8.181:${REMOTE_DIR}`,
+  with `PULL_AFTER=1` to fetch checkpoints back. SSH key required.
+
+Local dry-run smoke (RTX 4060, 1 epoch on 5,000-row subset, 1491 steps):
+- Tokenizer phase completed (loaded `NeoQuasar/Kronos-Tokenizer-base`).
+- Basemodel phase completed (loaded `NeoQuasar/Kronos-small`, train loss
+  2.23, val loss 2.45 — meaningless absolute numbers, just plumbing proof).
+- Total wall-clock: 2.15 minutes.
+- Best model written to `/tmp/kronos_dryrun_*/btcusdt_1m_5m_horizon/basemodel/best_model`.
+
+## Trade lifecycle — TP/SL added (configs + CLAUDE.md)
+
+User insight: Polymarket Up/Down tokens are **continuously tradable** between
+$0.01 and $0.99 inside their 5m window. We never have to hold to resolution.
+Codified the state machine in CLAUDE.md ("Trade lifecycle") and the knobs in
+both `configs/paper.yaml::paper.trade_lifecycle` and
+`configs/backtest.yaml::backtest.intra_window`. Defaults:
+
+- TP: close when token moves $0.05 in our favour (lock half-edge).
+- SL: close at $0.10 adverse (asymmetric: tight TP, wider SL = needs
+  edge >50% to be profitable, which our model bar enforces).
+- Time-stop: any losing trade closes by minute 4 to free capital.
+- Edge-collapse: close if model P(up) drifts back inside ±0.02 of 0.5.
+- Min hold: 30s to ignore quote noise on entry.
+- One round-trip per window by default.
+
+Both backtest and paper bot must enforce identical rules — duplicated on
+purpose so the values can be swept independently if needed, but a deviation
+between them = backtest will overstate live PnL.

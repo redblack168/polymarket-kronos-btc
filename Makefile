@@ -56,10 +56,19 @@ prepare-kronos-dryrun:
 	$(UV) run python scripts/prepare_kronos_finetune_data.py --no-write-csv
 
 train-kronos-dryrun:
-	@echo "TODO Phase 6 — implement scripts/run_kronos_predictor_finetune.sh (CPU dry run)"
+	scripts/run_kronos_finetune.sh --dry-run
 
 train-kronos:
-	@echo "TODO Phase 6 — implement scripts/run_kronos_predictor_finetune.sh"
+	scripts/run_kronos_finetune.sh
+
+train-kronos-tokenizer:
+	scripts/run_kronos_tokenizer_finetune.sh
+
+train-kronos-predictor:
+	scripts/run_kronos_predictor_finetune.sh
+
+push-kronos-to-3090:
+	scripts/push_kronos_to_3090.sh
 
 backtest:
 	@echo "TODO Phase 7 — implement scripts/run_backtest.py"

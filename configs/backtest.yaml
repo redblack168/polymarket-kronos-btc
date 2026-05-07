@@ -17,6 +17,17 @@ backtest:
     enabled: true
     decision_interval_seconds: 60    # multiple decision points per 5m window
     max_trades_per_window: 2
+    # Mirrors configs/paper.yaml::paper.trade_lifecycle. The backtest must
+    # simulate the same TP/SL/time-stop rules as the live paper bot, or
+    # backtest PnL will overstate live performance.
+    tp_token_move: 0.05
+    tp_fraction_of_edge: 0.5
+    sl_token_move: 0.10
+    sl_fraction_of_edge: 1.0
+    time_stop_seconds: 240
+    edge_collapse_threshold: 0.02
+    min_hold_seconds: 30
+    re_entry_blocked: true
   reports:
     summary_md: reports/backtest_summary.md
     trades_csv: reports/backtest_trades.csv

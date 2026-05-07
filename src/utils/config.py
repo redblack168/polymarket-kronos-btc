@@ -69,6 +69,17 @@ class KronosCfg(BaseModel):
     finetune_remote_dir: str = ""
 
 
+class TradeLifecycleCfg(BaseModel):
+    tp_token_move: float | None = 0.05
+    tp_fraction_of_edge: float = 0.5
+    sl_token_move: float | None = 0.10
+    sl_fraction_of_edge: float = 1.0
+    time_stop_seconds: int = 240
+    edge_collapse_threshold: float = 0.02
+    min_hold_seconds: int = 30
+    re_entry_blocked: bool = True
+
+
 class PaperCfg(BaseModel):
     start_balance_usd: float = 1000.0
     min_edge: float = 0.05
@@ -79,6 +90,7 @@ class PaperCfg(BaseModel):
     state_db: str = "data/processed/paper_state.sqlite"
     trade_log: str = "logs/paper_bot.jsonl"
     decision_log: str = "logs/paper_decisions.jsonl"
+    trade_lifecycle: TradeLifecycleCfg = Field(default_factory=TradeLifecycleCfg)
 
 
 class BacktestWalkForwardCfg(BaseModel):
@@ -94,6 +106,14 @@ class BacktestIntraWindowCfg(BaseModel):
     enabled: bool = True
     decision_interval_seconds: int = 60
     max_trades_per_window: int = 2
+    tp_token_move: float | None = 0.05
+    tp_fraction_of_edge: float = 0.5
+    sl_token_move: float | None = 0.10
+    sl_fraction_of_edge: float = 1.0
+    time_stop_seconds: int = 240
+    edge_collapse_threshold: float = 0.02
+    min_hold_seconds: int = 30
+    re_entry_blocked: bool = True
 
 
 class BacktestReportsCfg(BaseModel):

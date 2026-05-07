@@ -25,6 +25,48 @@ No live order submission of any kind.
 5. **Cross-project safety.** This repo handles BTC crypto only. Never read or
    modify the gold options or HK equity codebases. Never merge their memory.
 
+## Trade lifecycle — Polymarket Up/Down tokens are continuously tradable
+
+Each Up/Down token quotes between $0.01 and $0.99 throughout its 5-minute
+window. We **never** have to hold to resolution. The trade-lifecycle state
+machine that both the backtest engine (P7) and the paper bot (P8) implement:
+
+```
+[OUT_OF_WINDOW] --new window starts--> [SCANNING]
+[SCANNING] --model edge >= min_edge--> ENTER (open token at best ask) --> [HOLDING]
+[SCANNING] --no edge--> [SCANNING] (re-eval next decision tick)
+
+[HOLDING] --token price moves +tp_token_move--> CLOSE_TP (lock half-edge gain)
+[HOLDING] --token price moves -sl_token_move--> CLOSE_SL (cap loss at 2x TP)
+[HOLDING] --|model_p_up - 0.5| < edge_collapse_threshold--> CLOSE_EDGE_GONE
+[HOLDING] --age >= time_stop_seconds and PnL <= 0--> CLOSE_TIMESTOP
+[HOLDING] --window ends--> CLOSE_RESOLVE (last tradable price)
+
+After any CLOSE: re_entry_blocked=true means we stay out for the rest of
+the window. Otherwise re-enter when next edge appears (subject to
+max_trades_per_window).
+```
+
+**Why exits before resolution matter:**
+- Lets us realize convexity when the underlying moves in our favour and
+  the market re-prices, *without* the binary all-or-nothing risk of the
+  resolution.
+- Cuts losing trades early when price action shows the model was wrong.
+- Frees capital for the next window when this one no longer offers edge.
+- Bypasses single-oracle settlement risk on Chainlink BTC/USD.
+
+**Defaults** (`configs/paper.yaml::paper.trade_lifecycle`):
+- `tp_token_move: 0.05` — exit when token reaches entry ± $0.05 in profit.
+- `sl_token_move: 0.10` — exit when token reaches entry ± $0.10 in loss.
+- `time_stop_seconds: 240` — close any losing trade by minute 4 of the window.
+- `edge_collapse_threshold: 0.02` — close if model P(up) drifts back toward 0.5.
+- `min_hold_seconds: 30` — minimum hold to ignore quote noise on entry tick.
+- `re_entry_blocked: true` — one round-trip per window by default.
+
+**Backtest must mirror live** (`configs/backtest.yaml::backtest.intra_window`):
+the same TP/SL/time-stop knobs are duplicated so backtest PnL doesn't
+overstate live performance. If you change one, change both.
+
 ## Cadence — intra-window decisioning
 
 Polymarket BTC Up/Down markets resolve every 5 minutes, but a single trader cannot
@@ -91,8 +133,11 @@ make fetch-polymarket      # P2
 make align                 # P3
 make prepare-kronos        # P5 — generates data/features/kronos/btcusdt_1m_kronos.csv
 make prepare-kronos-dryrun # P5 — validators + report only, no CSV written
-make train-kronos-dryrun   # P6
-make train-kronos          # P6
+make train-kronos-dryrun   # P6 — local GPU plumbing test (~2 min on RTX 4060)
+make train-kronos          # P6 — full run; large, prefer 3090 host
+make train-kronos-tokenizer # P6 — tokenizer-only fine-tune
+make train-kronos-predictor # P6 — predictor-only fine-tune
+make push-kronos-to-3090   # P6 — rsync code + CSV to 192.168.8.181 (RTX 3090)
 make backtest              # P7
 make paper                 # P8 — paper bot, 60s loop
 make monitor               # P9 — Streamlit dashboard
