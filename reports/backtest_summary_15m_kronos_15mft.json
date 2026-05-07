@@ -1,0 +1,13 @@
+{
+  "n_windows": 200,
+  "n_trades": 200,
+  "win_rate": 0.535,
+  "avg_pnl_usd": 0.08604670771890165,
+  "total_pnl_usd": 17.20934154378033,
+  "ending_equity_usd": 1017.2093415437804,
+  "max_drawdown_usd": -34.21536987200648,
+  "max_drawdown_pct": -0.03330981328227414,
+  "sharpe_like": 0.0303495348741842,
+  "exit_reason_breakdown": "EDGE_GONE:90, TP:72, SL:29, TIMESTOP:8, RESOLVE:1",
+  "model": "kronos"
+}

@@ -1,0 +1,31 @@
+{
+  "n_windows": 100,
+  "actual_up_rate": 0.48,
+  "kronos": {
+    "accuracy": 0.55,
+    "brier": 0.30265625,
+    "p_up_mean": 0.71875,
+    "p_up_std": 0.2086975982133
+  },
+  "majority": {
+    "accuracy": 0.52,
+    "brier": 0.25
+  },
+  "momentum": {
+    "accuracy": 0.57,
+    "brier": 0.43
+  },
+  "mean_reversion": {
+    "accuracy": 0.43,
+    "brier": 0.57
+  },
+  "config": {
+    "variant": "kronos-small",
+    "samples": 8,
+    "lookback": 512,
+    "temperature": 1.0,
+    "top_p": 0.9,
+    "candles_first": "2026-04-01 05:09:00+00:00",
+    "candles_last": "2026-05-07 05:08:00+00:00"
+  }
+}
