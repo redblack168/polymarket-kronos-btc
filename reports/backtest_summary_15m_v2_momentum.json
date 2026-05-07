@@ -1,0 +1,13 @@
+{
+  "n_windows": 200,
+  "n_trades": 200,
+  "win_rate": 0.56,
+  "avg_pnl_usd": -0.0034983611220504684,
+  "total_pnl_usd": -0.6996722244100937,
+  "ending_equity_usd": 999.30032777559,
+  "max_drawdown_usd": -71.23122545845149,
+  "max_drawdown_pct": -0.07002671131401526,
+  "sharpe_like": -0.0008606253947767788,
+  "exit_reason_breakdown": "TP:106, SL:52, TIMESTOP:35, RESOLVE:7",
+  "model": "momentum"
+}

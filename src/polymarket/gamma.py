@@ -30,9 +30,25 @@ from src.utils.logging import get_logger
 LOG = get_logger("polymarket.gamma")
 
 DEFAULT_BASE = "https://gamma-api.polymarket.com"
-BTC_5M_SERIES_ID = 10684
-BTC_5M_SERIES_SLUG = "btc-up-or-down-5m"
-WINDOW_SECONDS = 300
+
+
+@dataclass(frozen=True)
+class BTCSeriesSpec:
+    slug: str
+    window_seconds: int
+    id: int | None = None  # None => resolve via /series?slug at runtime
+
+
+# Known active BTC up/down series. Volume / liquidity verified 2026-05-07.
+BTC_SERIES: dict[str, BTCSeriesSpec] = {
+    "5m":    BTCSeriesSpec(slug="btc-up-or-down-5m",    window_seconds=300,   id=10684),
+    "15m":   BTCSeriesSpec(slug="btc-up-or-down-15m",   window_seconds=900,   id=10192),
+    "daily": BTCSeriesSpec(slug="btc-up-or-down-daily", window_seconds=86400, id=None),
+}
+# Back-compat constants — code that hardcodes these still works for the 5m series.
+BTC_5M_SERIES_ID = BTC_SERIES["5m"].id
+BTC_5M_SERIES_SLUG = BTC_SERIES["5m"].slug
+WINDOW_SECONDS = BTC_SERIES["5m"].window_seconds
 
 
 @dataclass(frozen=True)
@@ -94,11 +110,20 @@ class GammaClient:
         return rows[0] if rows else None
 
     def iter_btc5m_events(self, *, closed: bool, page_size: int = 100) -> Iterable[dict[str, Any]]:
-        """Stream events in the BTC 5m series. Page via offset; stop at first empty page."""
+        """5m-specific shim — equivalent to iter_series_events(BTC_5M_SERIES_ID)."""
+        sid = BTC_5M_SERIES_ID
+        if sid is None:
+            raise RuntimeError("BTC 5m series id missing")
+        yield from self.iter_series_events(series_id=sid, closed=closed, page_size=page_size)
+
+    def iter_series_events(
+        self, *, series_id: int, closed: bool, page_size: int = 100
+    ) -> Iterable[dict[str, Any]]:
+        """Stream events in any series. Page via offset; stop at first empty page."""
         offset = 0
         while True:
             params: dict[str, str | int] = {
-                "series_id": BTC_5M_SERIES_ID,
+                "series_id": series_id,
                 "closed": "true" if closed else "false",
                 "limit": page_size,
                 "offset": offset,
@@ -108,11 +133,11 @@ class GammaClient:
             body = self._get("/events", params)
             rows = body if isinstance(body, list) else body.get("data", [])
             if not rows:
-                LOG.info("gamma series page empty", extra={"closed": closed, "offset": offset})
+                LOG.info("gamma series page empty", extra={"series_id": series_id, "closed": closed, "offset": offset})
                 return
             LOG.info(
                 "gamma series page",
-                extra={"closed": closed, "offset": offset, "rows": len(rows)},
+                extra={"series_id": series_id, "closed": closed, "offset": offset, "rows": len(rows)},
             )
             for ev in rows:
                 yield ev
@@ -166,9 +191,14 @@ def _slug_to_window(slug: str) -> datetime:
 def _market_dict_to_obj(m: dict[str, Any]) -> BTC5mMarket:
     slug = m["slug"]
     window_start = _slug_to_window(slug)
-    window_end = window_start.replace() + (window_start - window_start)  # type-keep
-    window_end = datetime.fromtimestamp(int(window_start.timestamp()) + WINDOW_SECONDS, tz=timezone.utc)
-    end_date = _parse_iso(m.get("endDate")) or window_end
+    # Trust the API's endDate as the authoritative resolution time. This works
+    # across all timeframes (5m / 15m / daily). Fall back to window_start +
+    # WINDOW_SECONDS only if endDate is absent.
+    api_end = _parse_iso(m.get("endDate"))
+    window_end = api_end or datetime.fromtimestamp(
+        int(window_start.timestamp()) + WINDOW_SECONDS, tz=timezone.utc
+    )
+    end_date = api_end or window_end
 
     token_ids_raw = m.get("clobTokenIds") or "[]"
     token_ids: list[str] = json.loads(token_ids_raw) if isinstance(token_ids_raw, str) else list(token_ids_raw)

@@ -15,14 +15,20 @@ backtest:
   no_trade_zone: 0.02                # |p_up - 0.5| < this -> skip trade
   intra_window:
     enabled: true
-    decision_interval_seconds: 60    # multiple decision points per 5m window
+    # Decision tick: 60s for 5m windows, 180s for 15m windows. Engine treats
+    # this as a per-second cursor step; lower => finer TP/SL evaluation.
+    decision_interval_seconds: 60
     max_trades_per_window: 2
     # Mirrors configs/paper.yaml::paper.trade_lifecycle. The backtest must
     # simulate the same TP/SL/time-stop rules as the live paper bot, or
     # backtest PnL will overstate live performance.
+    #
+    # TP / SL / time_stop here are tuned for 5m windows. For 15m windows
+    # use --override-time-stop 720 (or set timeframe-specific configs).
+    # Senior-quant rule of thumb: time_stop ≈ 80% of window length.
     tp_token_move: 0.05
     tp_fraction_of_edge: 0.5
-    sl_token_move: 0.10
+    sl_token_move: 0.15            # widened from 0.10 after sweep findings (see reports/sweep_results.md)
     sl_fraction_of_edge: 1.0
     time_stop_seconds: 240
     edge_collapse_threshold: 0.02

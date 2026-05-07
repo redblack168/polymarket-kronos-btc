@@ -1,0 +1,13 @@
+{
+  "n_windows": 200,
+  "n_trades": 200,
+  "win_rate": 0.48,
+  "avg_pnl_usd": -0.7125664896447056,
+  "total_pnl_usd": -142.5132979289411,
+  "ending_equity_usd": 857.4867020710589,
+  "max_drawdown_usd": -147.76115335225097,
+  "max_drawdown_pct": -0.14755340767196898,
+  "sharpe_like": -0.19797860586986743,
+  "exit_reason_breakdown": "TP:96, SL:59, TIMESTOP:45",
+  "model": "mean-rev"
+}

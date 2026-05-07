@@ -31,16 +31,17 @@ paper:
   #   - window end / resolution (close at last tradable price)
   # See CLAUDE.md "Trade lifecycle" for the full state machine.
   trade_lifecycle:
-    # Take-profit: close when token price moves >= this far in our favour
-    # from entry. Default = 50% of expected_edge captured (a senior-quant
-    # rule of thumb: lock in half the edge when you can).
+    # Take-profit: close when token price moves >= this far in our favour.
+    # tp=0.05 was the best Kronos cell in the 30-window sweep (see
+    # reports/sweep_results.md). For deterministic baselines (mean-rev),
+    # tp=0.08 was better; we keep tp=0.05 because that's our production model.
     tp_token_move: 0.05            # absolute price move (e.g. entry $0.50 -> exit $0.55)
     tp_fraction_of_edge: 0.5       # used only if tp_token_move is null
-    # Stop-loss: close when token price moves >= this far against us.
-    # Default 2x the TP move — symmetric capture/risk would require >50%
-    # accuracy AFTER fees to be profitable; we tilt asymmetric to survive
-    # noise.
-    sl_token_move: 0.10            # absolute adverse move
+    # Stop-loss: WIDENED from 0.10 -> 0.15 after the sweep showed the model
+    # needs room to ride out intra-window BTC zig-zag before the prediction
+    # is validated. On the best Kronos cell this cut max-drawdown almost
+    # in half ($12.83 vs $25.15 at sl=0.10).
+    sl_token_move: 0.15            # absolute adverse move
     sl_fraction_of_edge: 1.0       # fallback if sl_token_move is null
     # Time-based exit: if not in profit by this many seconds into the
     # window, close to free up capital. Prevents drift to resolution on

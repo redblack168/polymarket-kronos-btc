@@ -44,9 +44,10 @@ WINDOW_SECONDS = 300
 @dataclass(frozen=True)
 class AlignmentPaths:
     binance_1m_dir: Path
-    binance_5m_dir: Path
+    binance_5m_dir: Path  # used as the "window" bar dir for 5m markets
     polymarket_jsonl: Path
     output_parquet: Path
+    window_bar_dir: Path | None = None  # override for non-5m timeframes (e.g. btcusdt_15m)
 
 
 def _load_parquet_dir(d: Path) -> pd.DataFrame:
@@ -87,7 +88,8 @@ def align(paths: AlignmentPaths, *, persist: bool = True) -> pd.DataFrame:
     })
 
     binance_1m = _load_parquet_dir(paths.binance_1m_dir)
-    binance_5m = _load_parquet_dir(paths.binance_5m_dir)
+    bar_dir = paths.window_bar_dir or paths.binance_5m_dir
+    binance_5m = _load_parquet_dir(bar_dir)  # name kept; can be 5m or 15m bars
     pm = _load_polymarket(paths.polymarket_jsonl)
     if pm.empty:
         LOG.warning("polymarket jsonl is empty; nothing to align")
@@ -111,15 +113,13 @@ def align(paths: AlignmentPaths, *, persist: bool = True) -> pd.DataFrame:
         start_close = float(b5["open"])    # price observed at the start of the window
         end_close = float(b5["close"])     # resolution price at window_end
 
-        # Belt-and-braces: cross-check with the 1m bar at window_end - 1m. If the
-        # 5m close diverges meaningfully from the last-1m close, the 5m bar may be
-        # incomplete in our cache; we keep the 5m close as the canonical value but
-        # log the divergence for monitoring.
+        # Belt-and-braces cross-check with the 1m bar at window_end - 1m, IF
+        # 1m coverage extends that far back. Soft-skip when 1m is missing —
+        # the bar-level OHLC is authoritative for label generation.
         last_1m_inside = we - pd.Timedelta(minutes=1)
         end_close_1m = _anchor_close(binance_1m, last_1m_inside)
         if end_close_1m is None:
-            skipped_no_1m += 1
-            continue
+            skipped_no_1m += 1  # tracked for visibility, not a hard skip
 
         # OPEN-of-window market price (best snapshot we have via the markets table is
         # the live up_price at fetch time — for backtest this is approximate. Token

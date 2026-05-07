@@ -1,0 +1,13 @@
+{
+  "n_windows": 200,
+  "n_trades": 200,
+  "win_rate": 0.86,
+  "avg_pnl_usd": 1.7543496359578266,
+  "total_pnl_usd": 350.8699271915653,
+  "ending_equity_usd": 1350.8699271915655,
+  "max_drawdown_usd": -12.715778273895808,
+  "max_drawdown_pct": -0.01270094202796822,
+  "sharpe_like": 0.7095858420317502,
+  "exit_reason_breakdown": "TP:168, TIMESTOP:20, SL:8, RESOLVE:4",
+  "model": "perfect-foresight"
+}

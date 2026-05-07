@@ -41,13 +41,19 @@ fetch-binance-sample:
 	$(UV) run python scripts/fetch_binance_btc_5m.py --lookback-days 7
 
 fetch-polymarket:
-	$(UV) run python scripts/fetch_polymarket_btc5m.py --max-events 500
+	$(UV) run python scripts/fetch_polymarket_btc5m.py --timeframe 5m --max-events 500
 
 fetch-polymarket-sample:
-	$(UV) run python scripts/fetch_polymarket_btc5m.py --max-events 50 --token-history
+	$(UV) run python scripts/fetch_polymarket_btc5m.py --timeframe 5m --max-events 50 --token-history
+
+fetch-polymarket-15m:
+	$(UV) run python scripts/fetch_polymarket_btc5m.py --timeframe 15m --max-events 500 --token-history
 
 align:
-	$(UV) run python scripts/align_btc5m.py
+	$(UV) run python scripts/align_btc5m.py --timeframe 5m
+
+align-15m:
+	$(UV) run python scripts/align_btc5m.py --timeframe 15m
 
 prepare-kronos:
 	$(UV) run python scripts/prepare_kronos_finetune_data.py

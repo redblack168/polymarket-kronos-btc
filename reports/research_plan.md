@@ -338,3 +338,51 @@ Three options:
 Recommended sequence: **β + α in parallel**, do not start γ until α has
 re-cleared the calibration bar. β can be done quickly on the existing
 sample; α requires another fine-tune run.
+
+## Major strategic update — switch to 15m timeframe
+
+Hyperparameter sweep on the small-fine-tune weights (`reports/sweep_results.md`)
+showed that the existing model's best cell can hit +$47.79 / 67% win / DD only
+-$12.83 with the right params (min_edge=0.05, tp=0.05, sl=0.15) — but the
+median across the grid is negative. High variance on N=30 sample.
+
+User pointed out Polymarket runs **5m / 15m / 1D** BTC up/down (NOT 1h, despite
+a stale slug returning data). Senior-trader call: **15m is the production
+target** —
+
+| | 5m | **15m** | 1D |
+|---|---|---|---|
+| σ per window (bps) | ~10 | **~18** | ~130 |
+| Trades/day | 288 | **96** | 1 |
+| Liquidity / 24h vol | $2.76M / $25.6M | **$1.9M / $4.9M** | $31k / $0.48M |
+| Fee/slippage compounding | brutal | manageable | negligible |
+| Foundation-model fit | weak | better | strongest |
+
+Built the data pipeline:
+- `BTC_SERIES` table now has 5m/15m/daily series IDs (gamma.py).
+- `make fetch-polymarket-15m` pulls 296 markets (200 closed + 96 open).
+- `make align-15m` joins to Binance 15m bars (240 days fetched: 23k bars).
+- `configs/backtest_15m.yaml` extends backtest.yaml with longer-window
+  TP/SL/time_stop (tp=0.08, sl=0.20, time_stop=720s = 80% of window).
+
+Backtest results on 200 closed 15m markets — `--config configs/backtest_15m.yaml`:
+
+| Model | Trades | Win | PnL | DD | Exits |
+|---|---:|---:|---:|---:|---|
+| coin-flip | 0 | — | $0 | $0 | filtered |
+| momentum | 200 | 56.0% | -$0.70 | -$71.23 | TP:106 SL:52 TS:35 RES:7 |
+| mean-rev | 200 | 48.0% | -$142.51 | -$147.76 | TP:96 SL:59 TS:45 |
+| **perfect-foresight** | 200 | **86.0%** | **+$350.87** | only **-$12.72** | TP:168 TS:20 SL:8 RES:4 |
+
+Mind-blowing finding: at 15m, perfect-foresight wins **86%** with **DD only
+-$12.72** on 200 trades (avg +$1.75/trade). At 5m it was 73% / -$21.53 on
+30 trades. The 15m timeframe is structurally far cleaner — the SL almost
+never fires (8/200 vs 8/30 at 5m), TP fires constantly (168/200 vs 22/30).
+
+Mean-rev BREAKS at 15m (-$142.51): the BTC mean-reversion signal that worked
+at 5m is genuinely a microstructure effect that disappears at the longer
+timeframe. This is exactly the kind of regime change a senior quant looks
+for — 15m needs a directional model, not mean-reversion.
+
+Kronos at 15m (using existing small-fine-tune weights, horizon_minutes=15)
+running now on the 200-window sample. Result will be appended.

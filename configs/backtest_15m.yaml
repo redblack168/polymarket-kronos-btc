@@ -1,0 +1,30 @@
+# Backtest config for the 15m BTC up/down series. Inherits backtest.yaml
+# and overrides the TP/SL/time_stop knobs for the longer window.
+
+extends: backtest.yaml
+
+backtest:
+  start_date: "2025-09-13"
+  end_date:   "2026-05-08"
+  walk_forward:
+    train_days: 180
+    test_days: 60
+  fees:
+    polymarket_taker_bps: 0
+  slippage_bps: 5
+  min_edge: 0.05
+  no_trade_zone: 0.02
+  intra_window:
+    enabled: true
+    decision_interval_seconds: 60   # 15 decision ticks per window — plenty
+    max_trades_per_window: 1        # tighter for 15m (less noise budget)
+    tp_token_move: 0.08             # wider — 15m σ ~18 bps vs 5m's 10 bps
+    sl_token_move: 0.20             # 2.5x TP, room to ride out 15m drift
+    time_stop_seconds: 720          # 80% of 900s window
+    edge_collapse_threshold: 0.02
+    min_hold_seconds: 60            # 1 min — bigger than the 5m's 30s
+    re_entry_blocked: true
+  reports:
+    summary_md: reports/backtest_summary_15m.md
+    trades_csv: reports/backtest_trades_15m.csv
+    calibration_md: reports/backtest_calibration_15m.md

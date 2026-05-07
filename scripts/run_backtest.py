@@ -87,6 +87,7 @@ class KronosBacktestModel:
         device: str = "auto",
         tokenizer_path: str | None = None,
         model_path: str | None = None,
+        horizon_minutes: int = 5,
     ) -> None:
         from src.kronos.adapter import KronosBTC5mPredictor
         self.predictor = KronosBTC5mPredictor(
@@ -96,12 +97,13 @@ class KronosBacktestModel:
             model_path=model_path,
         )
         self.sample_count = sample_count
+        self.horizon_minutes = horizon_minutes
 
     def p_up(self, candles_1m: pd.DataFrame, *, anchor_ts: pd.Timestamp) -> float:
         fc = self.predictor.predict(
             candles_1m,
             timestamp_col="timestamp",
-            horizon_minutes=5,
+            horizon_minutes=self.horizon_minutes,
             sample_count=self.sample_count,
             verbose=False,
         )
@@ -117,6 +119,7 @@ def _build_model(
     kronos_device: str,
     kronos_tokenizer_path: str | None,
     kronos_model_path: str | None,
+    kronos_horizon: int,
 ) -> ModelPredictor:
     if name == "coin-flip":
         return CoinFlipModel()
@@ -133,6 +136,7 @@ def _build_model(
             device=kronos_device,
             tokenizer_path=kronos_tokenizer_path,
             model_path=kronos_model_path,
+            horizon_minutes=kronos_horizon,
         )
     raise ValueError(f"unknown --model {name!r}")
 
@@ -153,6 +157,8 @@ def main() -> int:
                         help="local fine-tuned tokenizer dir (omit to use HF Hub variant)")
     parser.add_argument("--kronos-model-path", default=None,
                         help="local fine-tuned predictor dir (omit to use HF Hub variant)")
+    parser.add_argument("--kronos-horizon", type=int, default=5,
+                        help="prediction horizon in 1m bars (5 for 5m markets, 15 for 15m)")
     parser.add_argument("--report-suffix", default="",
                         help="suffix appended to report filenames (e.g. '_finetuned')")
     parser.add_argument("--size-usd", type=float, default=10.0)
@@ -186,6 +192,7 @@ def main() -> int:
         kronos_device=args.kronos_device,
         kronos_tokenizer_path=args.kronos_tokenizer_path,
         kronos_model_path=args.kronos_model_path,
+        kronos_horizon=args.kronos_horizon,
     )
 
     result = run_backtest(
