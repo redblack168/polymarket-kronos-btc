@@ -82,6 +82,9 @@ def main() -> int:
     parser.add_argument("--kronos-variant", default="kronos-small")
     parser.add_argument("--kronos-samples", type=int, default=4)
     parser.add_argument("--kronos-device", default="auto")
+    parser.add_argument("--kronos-horizon", type=int, default=5)
+    parser.add_argument("--report-suffix", default="",
+                        help="suffix appended to reports/sweep_results{,.csv,.md}")
     args = parser.parse_args()
 
     validate_env(PROJECT_ROOT)
@@ -111,6 +114,7 @@ def main() -> int:
         device=args.kronos_device,
         tokenizer_path=args.kronos_tokenizer_path,
         model_path=args.kronos_model_path,
+        horizon_minutes=args.kronos_horizon,
     )
 
     rows = []
@@ -150,7 +154,8 @@ def main() -> int:
                     })
 
     df = pd.DataFrame(rows).sort_values(["model", "total_pnl_usd"], ascending=[True, False])
-    csv_path = PROJECT_ROOT / "reports" / "sweep_results.csv"
+    suf = args.report_suffix
+    csv_path = PROJECT_ROOT / "reports" / f"sweep_results{suf}.csv"
     df.to_csv(csv_path, index=False)
 
     md = []
@@ -190,7 +195,7 @@ def main() -> int:
     md.append("- The sample is 30 closed windows on the smoke fetch — re-run after a richer Polymarket pull.")
     md.append("")
 
-    md_path = PROJECT_ROOT / "reports" / "sweep_results.md"
+    md_path = PROJECT_ROOT / "reports" / f"sweep_results{suf}.md"
     md_path.write_text("\n".join(md), encoding="utf-8")
     LOG.info("sweep done", extra={"csv": str(csv_path), "md": str(md_path), "cells": len(rows)})
     print(f"wrote {csv_path}")

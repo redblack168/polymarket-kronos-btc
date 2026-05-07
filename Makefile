@@ -91,8 +91,11 @@ backtest-perfect:
 backtest-kronos:
 	$(UV) run python scripts/run_backtest.py --model kronos --kronos-samples 8
 
+paper-smoke:
+	$(UV) run python scripts/run_paper_bot.py --max-ticks 1
+
 paper:
-	@echo "TODO Phase 8 — implement src/paper/kronos_paper_bot.py"
+	$(UV) run python scripts/run_paper_bot.py --loop --max-ticks 1000
 
 monitor:
 	@echo "TODO Phase 9 — implement src/monitoring/dashboard.py"

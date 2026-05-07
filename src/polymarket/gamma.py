@@ -146,20 +146,31 @@ class GammaClient:
             offset += page_size
 
 
-def predict_current_slug(now: datetime | None = None) -> str:
-    """The slug for the 5m window currently in progress."""
+def predict_current_slug(now: datetime | None = None, *, timeframe: str = "5m") -> str:
+    """The slug for the window currently in progress on the given timeframe.
+
+    Slug pattern is `btc-updown-{TF}-{unix_window_start_seconds}`. The window
+    start is the most recent multiple of the timeframe's window length below
+    `now`. Verified against live Polymarket events for 5m and 15m series.
+    """
+    spec = BTC_SERIES.get(timeframe)
+    if spec is None:
+        raise ValueError(f"unknown timeframe {timeframe!r}; choose from {list(BTC_SERIES)}")
     t = (now or datetime.now(timezone.utc)).timestamp()
-    bucket = (int(t) // WINDOW_SECONDS) * WINDOW_SECONDS
-    return f"btc-updown-5m-{bucket}"
+    bucket = (int(t) // spec.window_seconds) * spec.window_seconds
+    return f"btc-updown-{timeframe}-{bucket}"
 
 
-def predict_slug_for(window_start: datetime) -> str:
+def predict_slug_for(window_start: datetime, *, timeframe: str = "5m") -> str:
+    spec = BTC_SERIES.get(timeframe)
+    if spec is None:
+        raise ValueError(f"unknown timeframe {timeframe!r}; choose from {list(BTC_SERIES)}")
     if window_start.tzinfo is None:
         window_start = window_start.replace(tzinfo=timezone.utc)
     bucket = int(window_start.astimezone(timezone.utc).timestamp())
-    if bucket % WINDOW_SECONDS:
-        raise ValueError(f"window_start {window_start} is not aligned to {WINDOW_SECONDS}s grid")
-    return f"btc-updown-5m-{bucket}"
+    if bucket % spec.window_seconds:
+        raise ValueError(f"window_start {window_start} is not aligned to {spec.window_seconds}s grid")
+    return f"btc-updown-{timeframe}-{bucket}"
 
 
 def parse_market_from_event(event: dict[str, Any]) -> BTC5mMarket | None:
