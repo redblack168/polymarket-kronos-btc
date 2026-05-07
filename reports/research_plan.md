@@ -386,3 +386,49 @@ for — 15m needs a directional model, not mean-reversion.
 
 Kronos at 15m (using existing small-fine-tune weights, horizon_minutes=15)
 running now on the 200-window sample. Result will be appended.
+
+## Kronos at 15m (5m-horizon weights) — surprisingly disciplined
+
+Ran the existing small fine-tune on a 50-recent-window slice of the 15m
+markets (full 200-window run was hanging on the local 4060 — orphaned
+pids; killed and re-tried smaller). Result:
+
+- 50 trades, **win 0.540**, PnL **-$12.37**, **DD only -$12.65** (1.27%)
+- Exit breakdown: **EDGE_GONE:30, TP:13, SL:7**
+
+The model is bailing out via EDGE_GONE on **60% of trades** because its
+predictions decay rapidly when extrapolated from 5 to 15 1m bars
+(it was fine-tuned with predict_window=5). Net: tiny loss after fees,
+and **drawdown is half the size of mean-rev's win at 5m** — the model is
+honestly representing its own uncertainty.
+
+This is the killer signal that the next move is a **15m-horizon-specific
+fine-tune** (predict_window=15 on the same 1m candles), not a bigger model
+at the wrong horizon.
+
+## 3090 misadventure log
+
+Two failed launches of Kronos-base (102M) before pivoting:
+
+1. First attempt: `cmd /c "...uv run python ... > log 2>&1"` — Python
+   stdout buffered through cmd's pipe; child crashed (silent) and the
+   buffered output was lost. No checkpoints written, no log lines.
+2. Second attempt: PowerShell `Start-Process` with `Tee-Object` — main
+   process never appeared, only 4 dataloader workers spawned and idled
+   at 0% GPU. Likely the Tee-Object pipe handles on `Start-Process` did
+   not propagate.
+
+Lesson: **on Windows, write the log redirect inside a `.bat` script** with
+`@echo off; ... > "%LOGFILE%" 2>&1`. cmd is the most reliable shell for
+output redirection there. PowerShell `Start-Process` + `Tee-Object` is
+unreliable for long-running children.
+
+After both failures, pivoted strategy: **stop trying to make a bigger
+model work at the wrong horizon. Train a horizon-specific small model
+that matches the production 15m markets.** Kronos-small is small enough
+to be cheap; the architectural step from small → base only matters once
+the horizon is right.
+
+Currently training: Kronos-small with predict_window=15 on the 3090 via
+the .bat wrapper (proven reliable). ETA ~70 min based on the previous
+small fine-tune. Result will be appended.
