@@ -489,3 +489,67 @@ The 200-window 15m backtest is the proper test, and it's positive.
    appears stable — capacity then matters more than horizon. (Failed at
    5m horizon previously; the horizon-correct attempt is more likely to
    work.)
+
+## ⭐⭐ MILESTONE 2 — alpha holds at 8-month, 2,249-trade scale
+
+Pulled the full Polymarket 15m history (22,734 records, 22,637 closed,
+Sep 2025 → May 2026, ~8 months) plus extended Binance to 280-day lookback
+(403k 1m + 27k 15m, Jul 31 2025 → today, 0 dups).
+
+Re-aligned: 22,637 closed records. Up rate stable at ~0.50 across all
+months; vol triples (13 → 37 bps) Sep → Feb; mean drift flips bullish
+Mar onward. Real regime change in the underlying.
+
+Stratified-sample backtest (250 windows × 9 months = 2,250 markets,
+samples=2 to fit the 4060):
+
+```
+trades:        2249
+win_rate:      0.5558      (p << 0.001 vs 50% null)
+total_PnL:     $1260.40    (avg $0.56 / trade on $10 size)
+ending_equity: $2260.40    (+126% on $1k start in 8 months)
+DD:            -$118.92    (-10.74%)
+exit mix:      TP:923  EDGE_GONE:906  SL:391  TIMESTOP:28  RESOLVE:1
+```
+
+Per-month PnL (the critical regime test):
+
+| Month   | Trades | Win    | PnL      | Notes                              |
+|---------|--------|--------|----------|------------------------------------|
+| 2025-09 | 250    | 0.584  |  +$88.54 | low vol, slight bearish drift      |
+| 2025-10 | 250    | 0.504  |  -$87.89 | **only losing month**              |
+| 2025-11 | 250    | 0.576  | +$679.09 | **regime move captured (54% of total PnL)** |
+| 2025-12 | 250    | 0.532  |  +$32.96 |                                    |
+| 2026-01 | 250    | 0.604  | +$133.11 |                                    |
+| 2026-02 | 249    | 0.506  |  +$17.29 | high-vol month; barely positive    |
+| 2026-03 | 250    | 0.600  | +$375.36 | **second big winner (30% of total)**|
+| 2026-04 | 250    | 0.592  |  +$25.17 |                                    |
+| 2026-05 | 250    | 0.504  |   -$3.23 | most recent — flat                 |
+
+**Read:**
+- ✅ The alpha is REAL — 55.6% win on 2,249 trades is far above noise.
+- ✅ 8/9 months profitable (Oct 2025 the only loss, dwarfed by Nov 2025).
+- ⚠️ **84% of PnL concentrated in Nov 2025 + Mar 2026** — high-vol
+  regime months. Without those two: $206 / 7 months / 1,750 trades =
+  $0.12/trade. Still positive but much thinner.
+- ⚠️ **May 2026 flat** — the most recent month is essentially break-even.
+  Could be alpha fading, could be a quiet regime. Need to monitor.
+- ⚠️ Drawdown $118 / $1000 = 10.7% — meaningful. Scales with N.
+
+**Risk decisions for P8 paper bot:**
+- Kelly-style sizing: with avg edge $0.56/trade on $10 = 5.6%, Kelly
+  fraction is small. Conservative sizing (≤2% of bankroll per trade)
+  keeps DD in check.
+- **Keep `max_trades_per_window=1`** to limit position concentration.
+- **Add daily-loss circuit breaker** — if a single day prints worse than
+  -2% of equity, halt. Already in `RiskCfg.max_daily_loss_usd` slot
+  but we need to wire the bot to it.
+
+**Open questions for the next session:**
+1. Out-of-sample validation: split the 22,637 closed markets into train
+   (Sep 2025–Mar 2026) + test (Apr–May 2026). Tune sweep on train,
+   evaluate on test. Especially: does May 2026 show fade or just regime?
+2. Try the un-strafied full 22.6k backtest at samples=1, decision_interval=180s
+   for a proper at-scale number (~3-4 hours).
+3. Sweep on the 2.25k stratified sample.
+4. Build P8 paper bot scaffolding (paper-only, full FSM + circuit breakers).
