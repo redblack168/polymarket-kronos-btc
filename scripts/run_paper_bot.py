@@ -20,7 +20,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from src.paper.kronos_paper_bot import KronosPaperBot, PaperBotCfg, TradeLifecycleCfg
+from src.paper.kronos_paper_bot import KronosPaperBot, ModelPredictor, PaperBotCfg, TradeLifecycleCfg
 from src.risk.guards import RiskCfg, assert_paper_environment
 from src.utils.config import load_config
 from src.utils.env import validate_env
@@ -57,10 +57,27 @@ class _KronosForBot:
         return float(fc.p_up)
 
 
+class _MeanRevForBot:
+    """Deterministic mean-reversion baseline. Won the OOS comparison.
+
+    Predicts P(up) = 0.6 if last 5 1m bars closed lower than the 5 before that,
+    else 0.4. No fitted parameters; no GPU; runs in microseconds.
+    """
+
+    def p_up(self, candles_1m, *, anchor_ts, horizon_minutes: int) -> float:
+        if len(candles_1m) < 11:
+            return 0.5
+        last = float(candles_1m["close"].iloc[-1])
+        prev = float(candles_1m["close"].iloc[-6])
+        return 0.6 if last < prev else 0.4
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Paper-trading bot (paper-only, no live execution)")
     parser.add_argument("--paper-config", default=str(PROJECT_ROOT / "configs" / "paper.yaml"))
     parser.add_argument("--timeframe", default="15m", choices=["5m", "15m"])
+    parser.add_argument("--model", default="mean-rev", choices=["mean-rev", "kronos"],
+                        help="mean-rev (production default — won OOS) or kronos (fine-tuned predictor)")
     parser.add_argument("--decision-interval-seconds", type=int, default=60)
     parser.add_argument("--horizon-minutes", type=int, default=15,
                         help="model prediction horizon in 1m bars (15 for 15m markets)")
@@ -124,19 +141,24 @@ def main() -> int:
     )
 
     LOG.info("starting paper bot", extra={
+        "model": args.model,
         "timeframe": args.timeframe, "horizon_minutes": args.horizon_minutes,
         "decision_interval_seconds": args.decision_interval_seconds,
         "size_usd": args.size_usd, "max_ticks": None if args.loop else args.max_ticks,
-        "kronos_model": args.kronos_model_path,
+        "kronos_model_path": args.kronos_model_path if args.model == "kronos" else None,
     })
 
-    model = _KronosForBot(
-        variant=args.kronos_variant,
-        device=args.kronos_device,
-        sample_count=args.kronos_samples,
-        tokenizer_path=args.kronos_tokenizer_path,
-        model_path=args.kronos_model_path,
-    )
+    model: ModelPredictor
+    if args.model == "mean-rev":
+        model = _MeanRevForBot()
+    else:
+        model = _KronosForBot(
+            variant=args.kronos_variant,
+            device=args.kronos_device,
+            sample_count=args.kronos_samples,
+            tokenizer_path=args.kronos_tokenizer_path,
+            model_path=args.kronos_model_path,
+        )
 
     bot = KronosPaperBot(bot_cfg, model)
     try:

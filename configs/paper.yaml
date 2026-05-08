@@ -9,9 +9,12 @@ cadence:
 
 paper:
   start_balance_usd: 1000.0
-  min_edge: 0.05
-  max_trades_per_day: 50
-  max_trades_per_window: 2
+  # Production HP defaults from the cross-strategy OOS sweep
+  # (see reports/oos_compare.md). Best mean-rev cell at OOS:
+  #   edge=0.08 tp=0.08 sl=0.15  -> +$174 / 655 trades / DD -$89
+  min_edge: 0.08
+  max_trades_per_day: 96            # ~1 per 15m window, full day
+  max_trades_per_window: 1
   max_sim_position_usd: 100.0
   max_daily_loss_usd: 50.0
   state_db: data/processed/paper_state.sqlite
@@ -31,17 +34,15 @@ paper:
   #   - window end / resolution (close at last tradable price)
   # See CLAUDE.md "Trade lifecycle" for the full state machine.
   trade_lifecycle:
-    # Take-profit: close when token price moves >= this far in our favour.
-    # tp=0.05 was the best Kronos cell in the 30-window sweep (see
-    # reports/sweep_results.md). For deterministic baselines (mean-rev),
-    # tp=0.08 was better; we keep tp=0.05 because that's our production model.
-    tp_token_move: 0.05            # absolute price move (e.g. entry $0.50 -> exit $0.55)
+    # Production cell (per reports/oos_compare.md, top OOS PnL):
+    #   edge=0.08, tp=0.08, sl=0.15, time_stop=720
+    # tp_token_move bumped to 0.08 — wider TP captures more of the typical
+    # 15m drift; this dominates tp=0.05 in the sweep across all sl values.
+    tp_token_move: 0.08            # winning OOS cell
     tp_fraction_of_edge: 0.5       # used only if tp_token_move is null
-    # Stop-loss: WIDENED from 0.10 -> 0.15 after the sweep showed the model
-    # needs room to ride out intra-window BTC zig-zag before the prediction
-    # is validated. On the best Kronos cell this cut max-drawdown almost
-    # in half ($12.83 vs $25.15 at sl=0.10).
-    sl_token_move: 0.15            # absolute adverse move
+    # sl=0.15 is the best risk-adjusted cell on OOS (smaller drawdown
+    # than sl=0.20 with comparable PnL).
+    sl_token_move: 0.15            # winning OOS cell
     sl_fraction_of_edge: 1.0       # fallback if sl_token_move is null
     # Time-based exit: if not in profit by this many seconds into the
     # window, close to free up capital. Prevents drift to resolution on

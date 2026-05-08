@@ -66,8 +66,8 @@ def test_load_default_config() -> None:
 def test_load_paper_config_extends_default() -> None:
     cfg = load_config(PROJECT_ROOT / "configs" / "paper.yaml")
     assert cfg.paper is not None
-    assert cfg.paper.min_edge == 0.05
-    assert cfg.paper.max_trades_per_window == 2
+    assert cfg.paper.min_edge == 0.08    # production cell from OOS sweep
+    assert cfg.paper.max_trades_per_window == 1
     # Inherited from default
     assert cfg.cadence.decision_interval_seconds == 60
     assert cfg.risk.paper_only is True
