@@ -163,6 +163,41 @@ class KronosPaperBot:
         return m
 
     def _current_up_price(self, market: dict[str, Any]) -> float | None:
+        """Up token price for entry/exit decisions.
+
+        Order of preference (freshness):
+          1. mid of bestBid + bestAsk on the Gamma market dict (real-time
+             — updated as soon as a trade or quote changes Polymarket-side)
+          2. lastTradePrice (recent trade)
+          3. CLOB /prices-history (60s-fidelity fallback; the live test
+             showed this lagged real moves by 30-60s and was the root cause
+             of the bad SL slippage)
+        """
+        # Best bid/ask path (fastest, no extra API call — already in market dict)
+        bid: float | None = None
+        ask: float | None = None
+        try:
+            bid_raw = market.get("bestBid")
+            ask_raw = market.get("bestAsk")
+            if bid_raw is not None:
+                bid = float(bid_raw)
+            if ask_raw is not None:
+                ask = float(ask_raw)
+        except (TypeError, ValueError):
+            bid = ask = None
+        if bid is not None and ask is not None and 0 < bid <= ask < 1:
+            return (bid + ask) / 2
+
+        last = market.get("lastTradePrice")
+        if last is not None:
+            try:
+                v = float(last)
+                if 0 < v < 1:
+                    return v
+            except (TypeError, ValueError):
+                pass
+
+        # Last-resort fallback: CLOB price-history (slow, lagged)
         token_ids_raw = market.get("clobTokenIds") or "[]"
         token_ids = json.loads(token_ids_raw) if isinstance(token_ids_raw, str) else list(token_ids_raw)
         if len(token_ids) != 2:
