@@ -155,6 +155,17 @@ class PaperState:
 
     # --- trades --------------------------------------------------------
 
+    def closed_trade_exists_for_slug(self, slug: str) -> bool:
+        """True if any trade has been closed for this market slug.
+        Used to enforce re_entry_blocked semantics — once a window's been
+        traded and exited, the bot should not re-enter on the same slug.
+        """
+        with self.cursor() as cur:
+            row = cur.execute(
+                "SELECT 1 FROM closed_trades WHERE slug=? LIMIT 1", (slug,)
+            ).fetchone()
+        return row is not None
+
     def insert_closed_trade(self, t: ClosedTrade) -> None:
         with self.cursor() as cur:
             cur.execute(

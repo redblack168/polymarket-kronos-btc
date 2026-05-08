@@ -100,15 +100,22 @@ paper:
 monitor:
 	@echo "TODO Phase 9 — implement src/monitoring/dashboard.py"
 
-# Kill switch: writes/updates .env so the running paper bot halts on next loop.
+# Kill switch: writes a sentinel file the running bot polls every tick.
+# .env is also updated for processes that haven't started yet.
 kill:
+	@mkdir -p logs && touch logs/KILL
 	@if [ ! -f .env ]; then cp .env.example .env; fi
 	@if grep -q '^KILL_SWITCH=' .env; then \
 		sed -i 's/^KILL_SWITCH=.*/KILL_SWITCH=1/' .env; \
 	else \
 		echo 'KILL_SWITCH=1' >> .env; \
 	fi
-	@echo "KILL_SWITCH=1 written to .env"
+	@echo "kill signal: logs/KILL touched + KILL_SWITCH=1 in .env"
+
+unkill:
+	@rm -f logs/KILL
+	@if [ -f .env ]; then sed -i 's/^KILL_SWITCH=.*/KILL_SWITCH=0/' .env; fi
+	@echo "kill signal cleared"
 
 clean:
 	rm -rf .venv .pytest_cache .ruff_cache .mypy_cache

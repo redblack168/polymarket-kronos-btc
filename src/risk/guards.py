@@ -35,12 +35,28 @@ def assert_paper_only() -> None:
 
 
 class KillSwitch:
-    """Reads the kill-switch env var on demand. Cheap to call every loop iteration."""
+    """Soft-kill signal for long-running loops. Two ways to set it:
 
-    def __init__(self, env_var: str = "KILL_SWITCH") -> None:
+    1. **Sentinel file** (preferred for live bots): `touch logs/KILL`. The bot
+       checks file existence each tick — no env reload needed. `make kill`
+       writes this. Hardest to bypass accidentally.
+    2. **Env var** `KILL_SWITCH=1` — only useful for child processes started
+       AFTER the env is set; running processes won't see the change without
+       a re-exec.
+
+    Cheap to call every loop iteration (a stat() syscall).
+    """
+
+    DEFAULT_SENTINEL = "logs/KILL"
+
+    def __init__(self, env_var: str = "KILL_SWITCH", sentinel_path: str | None = None) -> None:
         self.env_var = env_var
+        self.sentinel_path = sentinel_path or self.DEFAULT_SENTINEL
 
     def is_set(self) -> bool:
+        from pathlib import Path
+        if Path(self.sentinel_path).exists():
+            return True
         return os.environ.get(self.env_var, "0").lower() in {"1", "true", "yes"}
 
 

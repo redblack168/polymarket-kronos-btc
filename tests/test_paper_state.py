@@ -129,6 +129,58 @@ def test_guards_block_below_min_edge(monkeypatch) -> None:
     assert "edge" in res.reason
 
 
+def test_kill_switch_via_sentinel_file(tmp_path: Path, monkeypatch) -> None:
+    """Sentinel-file kill mechanism — soft-kill the live bot honours.
+    Env-var kill only works for child processes started AFTER the env is
+    set; running processes don't see the change. The sentinel file is the
+    reliable mechanism the bot polls each tick.
+    """
+    from src.risk.guards import KillSwitch
+    monkeypatch.setenv("KILL_SWITCH", "0")
+    sentinel = tmp_path / "KILL"
+    ks = KillSwitch(sentinel_path=str(sentinel))
+    assert not ks.is_set()
+    sentinel.touch()
+    assert ks.is_set()
+    sentinel.unlink()
+    assert not ks.is_set()
+
+
+def test_state_closed_trade_exists_for_slug(tmp_path: Path) -> None:
+    db = PaperState(tmp_path / "state.sqlite")
+    slug = "btc-updown-15m-9999999999"
+    assert not db.closed_trade_exists_for_slug(slug)
+    db.insert_closed_trade(ClosedTrade(
+        slug=slug, side="UP",
+        entry_ts="2026-05-08T06:00:00+00:00", exit_ts="2026-05-08T06:05:00+00:00",
+        entry_token_price=0.5, exit_token_price=0.6,
+        exit_reason="TP", pnl_usd=2.0, holding_seconds=300,
+        btc_at_entry=80000.0, btc_at_exit=80100.0, size_usd=10.0,
+    ))
+    assert db.closed_trade_exists_for_slug(slug)
+    # Different slug should remain false
+    assert not db.closed_trade_exists_for_slug("btc-updown-15m-1111111111")
+    db.close()
+
+
+def test_paper_yaml_production_cell_values() -> None:
+    """Regression: paper.yaml must have the OOS-winning production HP cell.
+    Specifically: time_stop_seconds=720 for 15m windows (NOT the old 240
+    that was tuned for 5m). This bug shipped a TIMESTOP at 244s on a 15m
+    window in the first live run.
+    """
+    from src.utils.config import load_config
+    cfg = load_config(Path(__file__).resolve().parent.parent / "configs" / "paper.yaml")
+    assert cfg.paper is not None
+    lc = cfg.paper.trade_lifecycle
+    assert cfg.paper.min_edge == 0.08
+    assert lc.tp_token_move == 0.08
+    assert lc.sl_token_move == 0.15
+    assert lc.time_stop_seconds == 720
+    assert lc.min_hold_seconds == 60
+    assert lc.re_entry_blocked is True
+
+
 def test_guards_allow_happy_path(monkeypatch) -> None:
     monkeypatch.setenv("PAPER_ONLY", "true")
     monkeypatch.setenv("KILL_SWITCH", "0")

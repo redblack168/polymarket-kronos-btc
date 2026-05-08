@@ -235,6 +235,13 @@ class KronosPaperBot:
             _append_jsonl(Path(self.cfg.decision_log), decision)
             return
 
+        # Re-entry block: if we already closed a trade for this slug, do not
+        # re-enter. Mirrors the backtest engine's `re_entry_blocked` semantic.
+        if self.cfg.lifecycle.re_entry_blocked and self.state.closed_trade_exists_for_slug(slug):
+            decision["action"] = "skip_re_entry_blocked"
+            _append_jsonl(Path(self.cfg.decision_log), decision)
+            return
+
         # No open position — consider entry through the guard suite.
         ctx = GuardContext(
             now_utc=now_utc(),

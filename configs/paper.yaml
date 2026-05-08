@@ -44,15 +44,15 @@ paper:
     # than sl=0.20 with comparable PnL).
     sl_token_move: 0.15            # winning OOS cell
     sl_fraction_of_edge: 1.0       # fallback if sl_token_move is null
-    # Time-based exit: if not in profit by this many seconds into the
-    # window, close to free up capital. Prevents drift to resolution on
-    # losing trades.
-    time_stop_seconds: 240         # 4 minutes into the 5m window
+    # Time-based exit: 80% of window length per senior-quant rule of thumb.
+    # For 15m windows = 720s. (5m windows would use 240s — keep this in sync
+    # with the actual production timeframe in run_paper_bot.py.)
+    time_stop_seconds: 720         # 12 minutes into the 15m window
     # Edge-collapse exit: if model P(up) drifts back inside the no-trade
     # zone (or flips sign), close.
     edge_collapse_threshold: 0.02  # abs distance to 0.5 below which we exit
     # Minimum hold to avoid same-tick exit caused by quote noise.
-    min_hold_seconds: 30
+    min_hold_seconds: 60           # 1 minute (matches configs/backtest_15m.yaml)
     # Skip re-entry on the same window after an exit (per-window cap is
     # also enforced by max_trades_per_window).
     re_entry_blocked: true
