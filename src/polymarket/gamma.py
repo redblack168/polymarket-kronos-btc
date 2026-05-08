@@ -105,7 +105,19 @@ class GammaClient:
         return resp.json()
 
     def get_market_by_slug(self, slug: str) -> dict[str, Any] | None:
+        """Look up a market by exact slug, including closed/resolved ones.
+
+        Gamma's `/markets?slug=` implicitly filters `closed=false`, so once a
+        market resolves it disappears from the default query. We try the open
+        query first (fast common case for live trading), fall back to closed
+        markets when not found — keeps the orphan-position resolver working
+        for windows that have already settled.
+        """
         body = self._get("/markets", {"slug": slug})
+        rows = body if isinstance(body, list) else body.get("data", [])
+        if rows:
+            return rows[0]
+        body = self._get("/markets", {"slug": slug, "closed": "true"})
         rows = body if isinstance(body, list) else body.get("data", [])
         return rows[0] if rows else None
 

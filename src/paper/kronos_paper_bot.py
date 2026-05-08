@@ -182,18 +182,39 @@ class KronosPaperBot:
     def _api_recent_failure(self) -> bool:
         return self._api_failure_until is not None and now_utc() < self._api_failure_until
 
+    def _evaluate_all_open_positions(self, candles: pd.DataFrame) -> None:
+        """Iterate ALL open positions each tick — resolves orphan positions
+        from past windows AND the current window's position together. Without
+        this, an open position whose window has ended but whose market hasn't
+        resolved yet (or that was carried over a bot restart) would never be
+        re-checked because predict_current_slug() only returns the LIVE slug.
+        """
+        for pos in self.state.list_open_positions():
+            try:
+                m = self.gamma.get_market_by_slug(pos.slug)
+            except Exception as exc:  # noqa: BLE001
+                LOG.warning("orphan-eval gamma failed", extra={"slug": pos.slug, "error": repr(exc)})
+                continue
+            if m is None:
+                continue
+            up = self._current_up_price(m)
+            if up is None:
+                continue
+            try:
+                p_up = float(self.model.p_up(candles, anchor_ts=now_utc(),
+                                             horizon_minutes=self.cfg.horizon_minutes))
+            except Exception:  # noqa: BLE001
+                p_up = 0.5  # neutral fallback so EDGE_GONE doesn't fire spuriously
+            window_start = datetime.fromtimestamp(int(pos.slug.rsplit("-", 1)[-1]), tz=timezone.utc)
+            window_end = window_start + timedelta(seconds=self.cfg.series_window_seconds)
+            self._evaluate_exits(pos, market=m, up_price=up, p_up_model=p_up,
+                                 window_end=window_end, btc_close=float(candles["close"].iloc[-1]))
+
     def _decision_tick(self) -> None:
         assert_paper_only()  # belt-and-braces, paper-only invariant on every tick
         if self.kill.is_set():
             LOG.info("kill switch set; skipping tick")
             return
-
-        market = self._current_market()
-        if market is None:
-            return
-        slug = market["slug"]
-        window_start = datetime.fromtimestamp(int(slug.rsplit("-", 1)[-1]), tz=timezone.utc)
-        window_end = window_start + timedelta(seconds=self.cfg.series_window_seconds)
 
         candles = self._fetch_recent_1m()
         if candles.empty:
@@ -202,6 +223,19 @@ class KronosPaperBot:
         last_ts = pd.Timestamp(candles["timestamp"].iloc[-1]).to_pydatetime()
         if last_ts.tzinfo is None:
             last_ts = last_ts.replace(tzinfo=timezone.utc)
+
+        # 1) Drain ALL open positions first — including orphans from past
+        #    windows or prior bot runs. Each gets its own market lookup +
+        #    exit evaluation.
+        self._evaluate_all_open_positions(candles)
+
+        # 2) Now consider the CURRENT window for a new entry.
+        market = self._current_market()
+        if market is None:
+            return
+        slug = market["slug"]
+        window_start = datetime.fromtimestamp(int(slug.rsplit("-", 1)[-1]), tz=timezone.utc)
+        window_end = window_start + timedelta(seconds=self.cfg.series_window_seconds)
 
         try:
             p_up = float(self.model.p_up(candles, anchor_ts=now_utc(), horizon_minutes=self.cfg.horizon_minutes))
@@ -227,10 +261,9 @@ class KronosPaperBot:
             "open_position": existing.side if existing else None,
         }
 
-        # If holding, check exits FIRST. Exits aren't gated by entry-side guards.
+        # If holding the CURRENT slug, the orphan loop above already evaluated
+        # exits — record the decision-log entry and return.
         if existing is not None:
-            self._evaluate_exits(existing, market=market, up_price=up_price, p_up_model=p_up,
-                                 window_end=window_end, btc_close=float(candles["close"].iloc[-1]))
             decision["action"] = "exit_check"
             _append_jsonl(Path(self.cfg.decision_log), decision)
             return
