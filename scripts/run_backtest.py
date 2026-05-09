@@ -170,6 +170,10 @@ def main() -> int:
                         help="override intra_window.tp_token_move")
     parser.add_argument("--override-sl", type=float, default=None,
                         help="override intra_window.sl_token_move")
+    parser.add_argument("--override-time-stop", type=int, default=None,
+                        help="override intra_window.time_stop_seconds (e.g. 99999 to disable)")
+    parser.add_argument("--override-edge-collapse", type=float, default=None,
+                        help="override intra_window.edge_collapse_threshold (e.g. -1 to disable)")
     args = parser.parse_args()
 
     validate_env(PROJECT_ROOT)
@@ -201,11 +205,17 @@ def main() -> int:
     )
 
     intra = cfg.backtest.intra_window
-    if args.override_tp is not None or args.override_sl is not None:
-        intra = intra.model_copy(update={
-            **({"tp_token_move": args.override_tp} if args.override_tp is not None else {}),
-            **({"sl_token_move": args.override_sl} if args.override_sl is not None else {}),
-        })
+    intra_overrides: dict[str, object] = {}
+    if args.override_tp is not None:
+        intra_overrides["tp_token_move"] = args.override_tp
+    if args.override_sl is not None:
+        intra_overrides["sl_token_move"] = args.override_sl
+    if args.override_time_stop is not None:
+        intra_overrides["time_stop_seconds"] = args.override_time_stop
+    if args.override_edge_collapse is not None:
+        intra_overrides["edge_collapse_threshold"] = args.override_edge_collapse
+    if intra_overrides:
+        intra = intra.model_copy(update=intra_overrides)
     min_edge = args.override_min_edge if args.override_min_edge is not None else cfg.backtest.min_edge
 
     result = run_backtest(

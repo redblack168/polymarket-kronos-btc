@@ -164,21 +164,22 @@ def test_state_closed_trade_exists_for_slug(tmp_path: Path) -> None:
 
 
 def test_paper_yaml_production_cell_values() -> None:
-    """Regression: paper.yaml must have the OOS-winning production HP cell.
-    Specifically: time_stop_seconds=720 for 15m windows (NOT the old 240
-    that was tuned for 5m). This bug shipped a TIMESTOP at 244s on a 15m
-    window in the first live run.
+    """Regression: paper.yaml must have the production v2 cell.
+    TIMESTOP-only config (TP/SL disabled) — winning OOS cell after the
+    live shake-out showed discrete polling can't deliver the SL trigger
+    fill. See reports/live_test_postmortem_2026-05-08.md.
     """
     from src.utils.config import load_config
     cfg = load_config(Path(__file__).resolve().parent.parent / "configs" / "paper.yaml")
     assert cfg.paper is not None
     lc = cfg.paper.trade_lifecycle
     assert cfg.paper.min_edge == 0.08
-    assert lc.tp_token_move == 0.08
-    assert lc.sl_token_move == 0.15
-    assert lc.time_stop_seconds == 720
+    assert lc.tp_token_move is None       # disabled — let winners ride
+    assert lc.sl_token_move is None       # disabled — bad fills on polling
+    assert lc.time_stop_seconds == 720    # TIMESTOP keeps DD bounded
     assert lc.min_hold_seconds == 60
     assert lc.re_entry_blocked is True
+    assert lc.edge_collapse_threshold < 0  # disabled
 
 
 def test_guards_allow_happy_path(monkeypatch) -> None:

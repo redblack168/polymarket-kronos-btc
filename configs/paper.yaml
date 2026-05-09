@@ -34,25 +34,33 @@ paper:
   #   - window end / resolution (close at last tradable price)
   # See CLAUDE.md "Trade lifecycle" for the full state machine.
   trade_lifecycle:
-    # Production cell (per reports/oos_compare.md, top OOS PnL):
-    #   edge=0.08, tp=0.08, sl=0.15, time_stop=720
-    # tp_token_move bumped to 0.08 — wider TP captures more of the typical
-    # 15m drift; this dominates tp=0.05 in the sweep across all sl values.
-    tp_token_move: 0.08            # winning OOS cell
-    tp_fraction_of_edge: 0.5       # used only if tp_token_move is null
-    # sl=0.15 is the best risk-adjusted cell on OOS (smaller drawdown
-    # than sl=0.20 with comparable PnL).
-    sl_token_move: 0.15            # winning OOS cell
-    sl_fraction_of_edge: 1.0       # fallback if sl_token_move is null
-    # Time-based exit: 80% of window length per senior-quant rule of thumb.
-    # For 15m windows = 720s. (5m windows would use 240s — keep this in sync
-    # with the actual production timeframe in run_paper_bot.py.)
+    # PRODUCTION v2 — TIMESTOP-ONLY (after live shake-out 2026-05-08+09).
+    #
+    # Rationale (see reports/oos_compare.md, post-mortem
+    # live_test_postmortem_2026-05-08.md, and the hold-to-resolve backtest
+    # in reports/backtest_summary_15m_meanrev_h2r_pure.md):
+    #
+    # The original TP/SL config bled on bad SL fills (Polymarket prices
+    # move $0.20+ per tick during BTC moves; discrete polling can't catch
+    # the trigger). The TIMESTOP-only config solves this asymmetrically:
+    #   - if I'm LOSING at minute 12 (TS=720s, 80% of window), cut and run
+    #   - if I'm WINNING at minute 12, ride to RESOLVE for the full
+    #     asymmetric binary payout (entry $0.40 -> exit $1.00 = +150%)
+    # Backtest results on 2,250 stratified 15m sample:
+    #   original (TP+SL):   EV +$0.83/trade  DD -$119 (12%)
+    #   *TIMESTOP-only*:    EV +$1.78/trade  DD -$244 (9%)
+    #   pure hold-to-resolve: EV +$0.70/trade DD -$638 (64% — unusable)
+    # OOS: $0.71/trade vs original's $0.27 (2.6x better OOS edge).
+    tp_token_move: null            # disabled — let winners ride
+    tp_fraction_of_edge: 0.5
+    sl_token_move: null            # disabled — bad fills on discrete polling
+    sl_fraction_of_edge: 1.0
+    # TIMESTOP keeps drawdown bounded. Cuts at 80% through the window if
+    # we're not in profit. Senior-quant rule of thumb: time_stop ≈ 80% of
+    # window length.
     time_stop_seconds: 720         # 12 minutes into the 15m window
-    # Edge-collapse exit: if model P(up) drifts back inside the no-trade
-    # zone (or flips sign), close.
-    edge_collapse_threshold: 0.02  # abs distance to 0.5 below which we exit
-    # Minimum hold to avoid same-tick exit caused by quote noise.
+    # Edge-collapse disabled — was firing too aggressively on the live
+    # mean-rev model (which only outputs 0.4/0.6, very close to 0.5).
+    edge_collapse_threshold: -1.0  # disabled (no real number is < -1.0)
     min_hold_seconds: 60           # 1 minute (matches configs/backtest_15m.yaml)
-    # Skip re-entry on the same window after an exit (per-window cap is
-    # also enforced by max_trades_per_window).
     re_entry_blocked: true
