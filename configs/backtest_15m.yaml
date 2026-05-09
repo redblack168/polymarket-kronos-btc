@@ -11,7 +11,7 @@ backtest:
     test_days: 60
   fees:
     polymarket_taker_bps: 0
-  slippage_bps: 5
+  slippage_bps: 100   # one-side spread cost; round-trip = 200 bps. See configs/backtest.yaml for rationale.
   min_edge: 0.05
   no_trade_zone: 0.02
   intra_window:

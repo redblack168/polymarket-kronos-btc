@@ -86,7 +86,7 @@ class PaperBotCfg:
     binance_interval: str = "1m"
     horizon_minutes: int = 15
     no_trade_zone: float = 0.02
-    slippage_bps: int = 5
+    slippage_bps: int = 100  # one-side bid-ask cost; round-trip = 200 bps (real Polymarket spread)
     fees_bps: int = 0
     size_usd: float = 10.0
     state_db: str = "data/processed/paper_state.sqlite"

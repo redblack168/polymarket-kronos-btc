@@ -174,6 +174,8 @@ def main() -> int:
                         help="override intra_window.time_stop_seconds (e.g. 99999 to disable)")
     parser.add_argument("--override-edge-collapse", type=float, default=None,
                         help="override intra_window.edge_collapse_threshold (e.g. -1 to disable)")
+    parser.add_argument("--override-slippage-bps", type=int, default=None,
+                        help="override backtest.slippage_bps (real Polymarket spread is ~200 bps)")
     args = parser.parse_args()
 
     validate_env(PROJECT_ROOT)
@@ -226,7 +228,7 @@ def main() -> int:
         intra=intra,
         min_edge=min_edge,
         no_trade_zone=cfg.backtest.no_trade_zone,
-        slippage_bps=cfg.backtest.slippage_bps,
+        slippage_bps=args.override_slippage_bps if args.override_slippage_bps is not None else cfg.backtest.slippage_bps,
         fees_bps=cfg.backtest.fees.polymarket_taker_bps,
         size_usd=args.size_usd,
         start_balance=args.start_balance,

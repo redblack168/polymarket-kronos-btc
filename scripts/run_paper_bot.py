@@ -123,7 +123,7 @@ def main() -> int:
         decision_interval_seconds=args.decision_interval_seconds,
         horizon_minutes=args.horizon_minutes,
         no_trade_zone=cfg_loaded.cadence.decision_interval_seconds * 0 + 0.02,  # default
-        slippage_bps=5,
+        slippage_bps=100,  # one-side spread (real Polymarket = ~200 bps round-trip)
         fees_bps=0,
         size_usd=args.size_usd,
         state_db=paper.state_db,
