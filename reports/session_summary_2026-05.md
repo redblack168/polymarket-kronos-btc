@@ -87,13 +87,30 @@ These are reusable for any future strategy on this platform:
 | `reports/final_live_test_report_2026-05-09.md` | **Final live-test report** (all 4 configs, 18 trades) |
 | `reports/production_runbook.md` | Production runbook with checkpoints + escalation |
 
-## Where the work paused
+## Final research result — option B verdict
 
-Running **option B** as last instruction: 15m-horizon Kronos through the same TIMESTOP+200bps pipeline that gave mean-rev +$1.48/trade. KEY difference: Kronos has the EDGE_GONE bail-out (`edge_collapse_threshold=0.02`) that mean-rev lacks. Hypothesis: EDGE_GONE may handle trending regimes better.
+Ran 15m-horizon Kronos through the same TIMESTOP+200bps pipeline that gave mean-rev +$1.48/trade, with `edge_collapse_threshold=0.02` keeping the Kronos EDGE_GONE bail-out active.
 
-When the result lands at `reports/backtest_summary_kronos_optionB.md`:
-- **If Kronos beats mean-rev's +$1.48/trade**: worth one more short live test with the Kronos model.
-- **If Kronos is comparable or worse**: ship the platform per option C, accept the research finding ("strategy doesn't transfer cleanly to live execution"), document, move on.
+| Config | Trades | Win | EV/trade | OOS avg/trade | DD |
+|---|---:|---:|---:|---:|---:|
+| Mean-rev TS-only +200bps | 2,250 | 36% | **+$1.48** | **+$0.71** | -$260 (12%) |
+| Kronos TS+EDGE_GONE +200bps | 2,248 | 47% | +$0.51 | +$0.16 | -$168 (15%) |
+
+**Kronos lost on EV** despite higher win rate (47% vs 36%) and lower DD ($168 vs $260). Diagnosis: **EDGE_GONE fired on 80% of Kronos trades** (1,789 / 2,248), capping both losses AND winners before the asymmetric binary payoff materialized. Mean-rev never bails, so it captures more big wins.
+
+**OOS validation crystallized the finding:** mean-rev is 4.4× better OOS than Kronos+EDGE_GONE. The "EDGE_GONE may handle trending regimes better" hypothesis was wrong — EDGE_GONE bails on everything, good and bad.
+
+## Final landing — option C
+
+The research is complete. Mean-rev TIMESTOP-only at realistic 200 bps slippage is the strongest backtest configuration found. Live test of that exact configuration showed -$3.37/trade over 18 trades — within 2σ of the backtest expectation but with strong indications that the BSM proxy used in the backtest underestimates real Polymarket gap dynamics.
+
+**Path forward for any future continuation:**
+
+1. **Real-data backtest** is the only honest validation gate, but Polymarket archives prices: only forward-accumulated CLOB data can serve. Run the bot at very small size ($1/trade) for several weeks to accumulate real history; re-backtest then.
+2. **Different timeframe**: daily contracts (despite earlier reservations) may be more amenable to discrete polling. Liquidity is thin but contemplating the strategy without intra-window slippage is meaningful.
+3. **Different market**: this platform generalizes to any Polymarket Up/Down series. The structural finding (200 bps spread + gap dynamics) applies to all of them; need a market where the model has bigger edge to overcome.
+
+The platform is **production-ready research infrastructure**, not a deployable trading system.
 
 ## Operational notes for next session
 
