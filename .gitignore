@@ -31,9 +31,10 @@ data/labels/**
 !data/**/.gitkeep
 checkpoints/**
 !checkpoints/.gitkeep
-# fine-tuned weights (large safetensors) — track config + path only
+# fine-tuned BTCUSDT 1m → 5m / 15m horizon weights, published to GitHub
 !checkpoints/kronos_btc5m/**/best_model/config.json
 !checkpoints/kronos_btc5m/**/best_model/README.md
+!checkpoints/kronos_btc5m/**/best_model/model.safetensors
 !checkpoints/kronos_btc5m/**/config.runtime.yaml
 models/*.pt
 models/*.bin
