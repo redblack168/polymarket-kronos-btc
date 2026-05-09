@@ -131,8 +131,8 @@ def main() -> int:
         trade_log=paper.trade_log,
         risk=risk,
         lifecycle=TradeLifecycleCfg(
-            tp_token_move=lifecycle_cfg.tp_token_move or 0.05,
-            sl_token_move=lifecycle_cfg.sl_token_move or 0.15,
+            tp_token_move=lifecycle_cfg.tp_token_move,    # None means TP disabled (bot honours)
+            sl_token_move=lifecycle_cfg.sl_token_move,    # None means SL disabled (bot honours)
             time_stop_seconds=lifecycle_cfg.time_stop_seconds,
             edge_collapse_threshold=lifecycle_cfg.edge_collapse_threshold,
             min_hold_seconds=lifecycle_cfg.min_hold_seconds,

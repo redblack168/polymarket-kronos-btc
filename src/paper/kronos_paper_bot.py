@@ -68,8 +68,8 @@ class ModelPredictor(Protocol):
 
 @dataclass(frozen=True)
 class TradeLifecycleCfg:
-    tp_token_move: float = 0.05
-    sl_token_move: float = 0.15
+    tp_token_move: float | None = 0.05            # None disables TP exits (let winners ride)
+    sl_token_move: float | None = 0.15            # None disables SL exits (no good fills under polling)
     time_stop_seconds: int = 720
     edge_collapse_threshold: float = 0.02
     min_hold_seconds: int = 60
@@ -380,9 +380,11 @@ class KronosPaperBot:
 
         reason: str | None = None
         if holding >= self.cfg.lifecycle.min_hold_seconds:
-            if move >= self.cfg.lifecycle.tp_token_move:
+            tp = self.cfg.lifecycle.tp_token_move
+            sl = self.cfg.lifecycle.sl_token_move
+            if tp is not None and move >= tp:
                 reason = "TP"
-            elif move <= -self.cfg.lifecycle.sl_token_move:
+            elif sl is not None and move <= -sl:
                 reason = "SL"
             elif edge_now < self.cfg.lifecycle.edge_collapse_threshold:
                 reason = "EDGE_GONE"
